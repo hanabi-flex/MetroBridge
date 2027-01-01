@@ -82,14 +82,14 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>Only one dialog can be open; a second question counts as declined. The update notice gives way to a question.</summary>
-    public async Task<bool> ConfirmAsync(string title, string message, string accept)
+    public async Task<bool> ConfirmAsync(string title, string message, string accept, string decline = null)
     {
         if (notice != null)
         {
             notice.Hide();
             while (notice != null) await Task.Delay(20);
         }
-        return !asking && await AskAsync(CreateDialog(title, message, accept, null, Strings.Get("common.button.cancel"))) == ContentDialogResult.Primary;
+        return !asking && await AskAsync(CreateDialog(title, message, accept, null, decline ?? Strings.Get("common.button.cancel"))) == ContentDialogResult.Primary;
     }
 
     public async Task ShowUpdateAsync(Release release)

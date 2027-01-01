@@ -19,6 +19,7 @@ public partial class App : Application
     private static string directory;
 
     public static BridgeService Bridge { get; private set; }
+    public static HidHideService HidHide { get; private set; }
     public static ThemeService Theme { get; private set; }
     public static MainWindow Window { get; private set; }
     public static Preferences Preferences { get; private set; }
@@ -67,21 +68,28 @@ public partial class App : Application
         if (!smoke && !SingleInstance.Acquire(connect)) Environment.Exit(0);
         AppFont.Apply(Resources);
         Bridge = smoke ? SmokeTest.CreateBridge() : new BridgeService(directory);
+        HidHide = new HidHideService(Bridge, smoke ? SmokeTest.CreateHidHide() : HidHideSetup.Create());
         Theme = new ThemeService();
         // Windows 10 has no Mica; the window paints its own solid background.
         Theme.ConfigureBackdrop(false);
         if (smoke) Theme.ConfigureAutoSave(false);
         Window = new MainWindow();
+        HidHide.Informed += message => Window.Notify(message);
         Theme.Initialize(Window);
         Window.NotificationsReady += () =>
         {
             Bridge.ReportStartupFailures();
+            HidHide.Announce();
             if (smoke) return;
             if (connect || Bridge.CanConnectAutomatically) Bridge.Connect();
             // The copy that this one replaced has already asked.
             if (!connect) _ = CheckForUpdateAsync();
         };
         Bridge.TranslateDefaultNames();
+        // Before the first search, because a new version may not open the adapter until it is allowed.
+        HidHide.Check();
+        // An adapter on another USB port is a new device for HidHide.
+        Bridge.Host.DevicesChanged += () => Window.DispatcherQueue.TryEnqueue(() => { HidHide.Check(); HidHide.Announce(); });
         Bridge.Start(Window.DispatcherQueue);
         Window.Activate();
         if (smoke) _ = SmokeTest.RunAsync(Window, args.SkipWhile(x => x != SmokeArgument).Skip(1).FirstOrDefault(x => !x.StartsWith("--") && x != ArgumentAfter(LanguageArgument)));

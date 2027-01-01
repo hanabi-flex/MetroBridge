@@ -22,6 +22,9 @@
                 <dev:SettingsCard Description="{x:Bind Strings.Get('settings.filter.desc'), Mode=OneWay}" Header="{x:Bind Strings.Get('settings.filter.title'), Mode=OneWay}" HeaderIcon="{dev:FontIcon Glyph=&#xE916;}">
                     <NumberBox x:Name="FilterBox" Width="140" AutomationProperties.Name="{x:Bind Strings.Get('settings.filter.label'), Mode=OneWay}" Maximum="1000" Minimum="0" SmallChange="10" SpinButtonPlacementMode="Inline" ValueChanged="OnNumberChanged" />
                 </dev:SettingsCard>
+                <dev:SettingsCard x:Name="HidHideCard" Header="{x:Bind Strings.Get('settings.hidhide.title'), Mode=OneWay}" HeaderIcon="{dev:FontIcon Glyph=&#xED1A;}">
+                    <ToggleSwitch x:Name="HidHideSwitch" AutomationProperties.Name="{x:Bind Strings.Get('settings.hidhide.title'), Mode=OneWay}" OffContent="{x:Bind Strings.Get('common.toggle.off'), Mode=OneWay}" OnContent="{x:Bind Strings.Get('common.toggle.on'), Mode=OneWay}" Toggled="OnHidHideChanged" />
+                </dev:SettingsCard>
                 <dev:SettingsExpander Description="{x:Bind Strings.Get('settings.loss.desc'), Mode=OneWay}" Header="{x:Bind Strings.Get('settings.loss.title'), Mode=OneWay}" HeaderIcon="{dev:FontIcon Glyph=&#xE724;}" IsExpanded="True">
                     <ToggleSwitch x:Name="LossSwitch" AutomationProperties.Name="{x:Bind Strings.Get('settings.loss.title'), Mode=OneWay}" OffContent="{x:Bind Strings.Get('common.toggle.off'), Mode=OneWay}" OnContent="{x:Bind Strings.Get('common.toggle.on'), Mode=OneWay}" Toggled="OnChanged" />
                     <dev:SettingsExpander.Items>

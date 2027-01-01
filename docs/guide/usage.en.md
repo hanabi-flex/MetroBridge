@@ -151,11 +151,23 @@ This experimental feature drives the 211 series through a virtual Xbox 360 contr
 If Steam also detects the real controller, the inputs can overlap. In that case, hide the real controller with [HidHide](https://github.com/nefarius/HidHide/releases/latest).
 
 1. Install HidHide and restart the PC.
-2. In HidHide Configuration Client, add `MetroBridge.exe` under **Applications**. Without this, MetroBridge cannot find the controller either.
-3. Under **Devices**, select the USB adapter and turn on **Enable device hiding**.
-4. Unplug the USB adapter, plug it back in and restart MetroBridge.
+2. Plug in the USB adapter and turn on **Set up HidHide automatically** on the **Settings** page of MetroBridge.
+3. Read what will be changed and select **Set up**.
+4. If Steam was running, unplug the USB adapter and plug it back in.
 
-HidHide identifies programs by their file path. Add MetroBridge again if you move the portable folder or unzip a new version into another folder. The path of the installer edition changes with every update, so the portable edition is easier to use with HidHide.
+MetroBridge adds itself to the allowed applications and the USB adapter to the hidden devices, then turns on device hiding. It does not remove other entries. If device hiding was off, other devices in the list will be hidden too.
+
+It checks this every time it starts, so you do not have to change anything after installing a new version or plugging the adapter into another USB port. When you turn the option off, you can choose whether to remove the entries MetroBridge added. Device hiding stays on either way.
+
+#### Set it up yourself
+
+If you do not use the automatic setup, set up HidHide yourself.
+
+1. In HidHide Configuration Client, add `MetroBridge.exe` under **Applications**. Without this, MetroBridge cannot find the controller either.
+2. Under **Devices**, select the USB adapter and turn on **Enable device hiding**.
+3. Unplug the USB adapter, plug it back in and restart MetroBridge.
+
+HidHide identifies programs by their file path. Add MetroBridge again if you move the portable folder or unzip a new version into another folder. The path of the installer edition changes with every update.
 
 ### 2. Create the virtual controller
 
@@ -197,6 +209,7 @@ Details and the range of tests are in the [JRETS 211 series document](../JRETS-2
 | Connect at startup | Connects to the last selected game. JRETS connects automatically only when MetroBridge runs as administrator. |
 | Reconnect after an error | Reconnects when the input or port for Hmmsim Metro is lost. |
 | Send interval, Settling time | You normally do not need to change these. |
+| Set up HidHide automatically | Hides the USB adapter from other programs, such as Steam. See [Hide the real controller](#1-hide-the-real-controller). |
 | Send notches when disconnecting | Sets the last notches to send when you disconnect. |
 | Theme, Language | MetroBridge is available in Korean, English and Japanese. You can add other languages with a [translation file](translate.en.md). |
 | Check for updates at startup | Checks GitHub for a new stable release. |
@@ -210,7 +223,7 @@ MetroBridge tells you at startup when a new stable release is available. **Open 
 
 1. Close MetroBridge.
 2. Portable: unzip the new ZIP into a new folder. Installer: open the new `.msix` file and select **Update**.
-3. If you use HidHide, add the new `MetroBridge.exe` to its application list.
+3. If you set up HidHide yourself, add the new `MetroBridge.exe` to its application list.
 
 Your settings are kept. The notice does not appear while you are connected to a game; it is shown after you disconnect. To stop the notice, select **Skip this version** or turn off the update check in Settings.
 
@@ -218,7 +231,8 @@ Your settings are kept. The notice does not appear while you are connected to a 
 
 | Problem | What to check |
 | --- | --- |
-| The controller is not found | Plug the USB adapter in again. If you use HidHide, check that the `MetroBridge.exe` you are running is on its application list. |
+| The controller is not found | Plug the USB adapter in again. If you use HidHide, turn on **Set up HidHide automatically** or check that the `MetroBridge.exe` you are running is on its application list. |
+| The automatic HidHide setup does not work | Read the message under **Set up HidHide automatically** on the **Settings** page. If HidHide Configuration Client is open, close it and restart MetroBridge. |
 | The installed edition does not start | If Windows reported an error during installation, its app registration may be damaged. Use the portable edition. It uses the same settings. |
 | The serial port is not listed | Check that SerialLoom is running, then select the refresh button. |
 | The port is missing in the game | The game appears to offer only COM2 to COM11. Change the port number to one of these in SerialLoom. |
