@@ -30,12 +30,12 @@ namespace MetroBridge
             {
                 if (serial != null) CloseSerial(request);
                 bool lost = host.Connected;
-                if (lost && snapshot == null) host.LogFailure("입력 연결 해제");
-                else if (lost) host.Log("시리얼 연결 해제");
+                if (lost && snapshot == null) host.LogFailure(Strings.Current.Get("log.input.lost"));
+                else if (lost) host.Log(Strings.Current.Get("log.serial.closed"));
                 host.Connected = false;
                 if (request.Wanted && !request.Reconnect)
                 {
-                    if (!lost) host.LogFailure("연결 취소: 사용할 수 있는 컨트롤러 입력이 없습니다.");
+                    if (!lost) host.LogFailure(Strings.Current.Get("log.input.none"));
                     host.CancelRequest();
                 }
                 return;
@@ -48,7 +48,7 @@ namespace MetroBridge
                 nextSend = 0;
                 notchSent = false;
                 host.Connected = true;
-                host.Log("시리얼 연결: " + request.Port);
+                host.Log(Strings.Current.Format("log.serial.opened", ("port", request.Port)));
             }
             if (serial == null || now < nextSend) return;
             string frame = host.TakeManualFrame() ?? engine.Frame(request.Switches);
@@ -82,7 +82,7 @@ namespace MetroBridge
             }
             if (!host.Ready)
             {
-                if (request.Sync.HasValue) host.LogFailure("동기화 중 입력이 변경되었습니다.");
+                if (request.Sync.HasValue) host.LogFailure(Strings.Current.Get("error.sync.changed"));
                 if (host.ControllerLost)
                 {
                     // Send the emergency brake at once; it is repeated until the controller returns.
@@ -100,10 +100,10 @@ namespace MetroBridge
             {
                 try
                 {
-                    if (request.Sync.Value != snapshot.Pattern) throw new InvalidOperationException("동기화 중 입력이 변경되었습니다.");
+                    if (request.Sync.Value != snapshot.Pattern) throw new InvalidOperationException(Strings.Current.Get("error.sync.changed"));
                     engine.SynchronizeP0(snapshot, host.Now);
                     host.ControllerLost = false;
-                    host.Log("P0 동기화 완료");
+                    host.Log(Strings.Current.Get("log.sync.p0"));
                 }
                 catch (InvalidOperationException e) { host.LogFailure(e.Message); }
             }

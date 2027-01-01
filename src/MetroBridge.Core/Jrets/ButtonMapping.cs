@@ -54,24 +54,17 @@ namespace MetroBridge.Jrets
             return copy;
         }
 
-        public static string Label(JretsAction action) => action switch
-        {
-            JretsAction.None => "지정 안 함",
-            JretsAction.ElectronicHorn => "전자경적",
-            JretsAction.AirHorn => "공기경적",
-            JretsAction.EbReset => "EB 리셋",
-            JretsAction.AtsConfirm => "ATS 확인",
-            JretsAction.AlarmContinuation => "경보지속",
-            JretsAction.CruiseControl => "정속주행 / 배기 브레이크(억속 2)",
-            _ => throw new ArgumentOutOfRangeException(nameof(action))
-        };
+        /// <summary>The name to show. Several functions held together are all named.</summary>
+        public static string Label(JretsAction action) => action == JretsAction.None || Enum.IsDefined(action)
+            ? Strings.Current.Get("jrets.action." + action)
+            : string.Join(" + ", Enum.GetValues<JretsAction>().Where(x => x != JretsAction.None && action.HasFlag(x)).Select(Label));
 
         public static ButtonMapping Load(string path)
         {
             var result = new ButtonMapping();
             if (!File.Exists(path)) return CreateDefault();
             var data = JsonSerializer.Deserialize<Dictionary<string, JretsAction>>(File.ReadAllText(path), JsonOptions)
-                ?? throw new InvalidDataException("버튼 설정 파일이 비어 있습니다.");
+                ?? throw new InvalidDataException(Strings.Current.Get("error.mapping.empty"));
             foreach (var pair in data) result[pair.Key] = pair.Value;
             return result;
         }

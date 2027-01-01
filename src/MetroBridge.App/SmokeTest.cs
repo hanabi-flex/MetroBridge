@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices.WindowsRuntime;
@@ -7,18 +8,20 @@ using System.Threading.Tasks;
 using MetroBridge.App.Services;
 using MetroBridge.Jrets;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Graphics.Imaging;
 
 namespace MetroBridge.App;
 
 /// <summary>
-/// MetroBridge.exe --smoke [folder] opens every page with a simulated controller and exits with 0 when nothing failed.
+/// MetroBridge.exe --smoke [folder] [--language code] opens every page with a simulated controller and exits with 0 when nothing failed.
 /// It uses temporary settings and no real device, port or driver. With a folder it also saves a picture of each page.
 /// </summary>
 internal static class SmokeTest
 {
-    private static readonly string Temporary = Path.Combine(Path.GetTempPath(), "metrobridge-smoke-" + Guid.NewGuid().ToString("N"));
+    public static readonly string Temporary = Path.Combine(Path.GetTempPath(), "metrobridge-smoke-" + Guid.NewGuid().ToString("N"));
     private static readonly SimulatedController Controller = new();
     public static string Failure;
 
@@ -55,7 +58,6 @@ internal static class SmokeTest
                 window.RootElement.RequestedTheme = theme;
                 foreach (string page in MainWindow.Pages.Keys) await ShowAsync(window, page, folder, theme + "-" + page);
             }
-            window.RootElement.RequestedTheme = ElementTheme.Light;
 
             var size = window.AppWindow.Size;
             double scale = window.RootElement.XamlRoot.RasterizationScale;
@@ -63,9 +65,10 @@ internal static class SmokeTest
             foreach (string page in MainWindow.Pages.Keys) await ShowAsync(window, page, folder, "Narrow-" + page);
             window.AppWindow.Resize(size);
 
+            await CheckLanguagesAsync(window, folder);
+
             Require(bridge.Buttons["A"] == JretsAction.EbReset && bridge.Buttons["START"] == JretsAction.AlarmContinuation, "default JRETS buttons");
             bridge.Change(x => x.Port = "COM10");
-            CheckSettingsFiles(bridge);
             await Until(() => bridge.Status.View.NeedsPowerSync, "simulated input");
             await Task.Delay(300);
             bridge.Host.SynchronizeP0();
@@ -93,6 +96,10 @@ internal static class SmokeTest
             await ShowAsync(window, "Drive", folder, "Connected-Jrets");
             bridge.Disconnect();
             await Until(() => !bridge.Status.Busy, "JRETS disconnection");
+
+            // Last, because the message about the refused file would cover the pictures.
+            CheckSettingsFiles(bridge);
+            await ShowAsync(window, "Settings", folder, "Message");
         }
         catch (Exception e) { Failure ??= e.ToString(); }
         if (Failure != null)
@@ -104,6 +111,43 @@ internal static class SmokeTest
         try { Directory.Delete(Temporary, true); }
         catch (IOException) { }
         Environment.Exit(Failure == null ? 0 : 1);
+    }
+
+    // Every page is open by now, so this also covers text that was shown before the language changed.
+    private static async Task CheckLanguagesAsync(MainWindow window, string folder)
+    {
+        string before = App.Strings.Language;
+        foreach (string language in App.Strings.Catalog.Languages.Select(x => x.Locale))
+        {
+            App.SetLanguage(language);
+            Require(Preferences.Load(Path.Combine(Temporary, Preferences.FileName)).Language == language, "saved language");
+            foreach (string page in MainWindow.Pages.Keys)
+            {
+                await ShowAsync(window, page, folder, "Language-" + language + "-" + page);
+                string[] foreign = Texts(window.RootElement).Where(text => IsForeign(text, language)).ToArray();
+                Require(foreign.Length == 0, language + " " + page + " shows " + string.Join(" | ", foreign));
+            }
+        }
+        App.SetLanguage(before);
+    }
+
+    private static bool IsForeign(string text, string language)
+    {
+        if (App.Strings.Catalog.Languages.Any(x => x.DisplayName == text)) return false;
+        bool korean = text.Any(x => x is >= '가' and <= '힣'), kana = text.Any(x => x is >= 'ぁ' and <= 'ヿ' and not '・');
+        return korean && language != "ko-KR" || kana && language != "ja-JP" || App.Strings.Catalog.Languages[0].Strings.ContainsKey(text);
+    }
+
+    private static IEnumerable<string> Texts(DependencyObject parent)
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            // The event log keeps the language it was written in.
+            if (child is TextBox { IsReadOnly: true } or UIElement { Visibility: Visibility.Collapsed }) continue;
+            if (child is TextBlock { Text.Length: > 0 } block) yield return block.Text;
+            foreach (string text in Texts(child)) yield return text;
+        }
     }
 
     private static void CheckSettingsFiles(BridgeService bridge)
@@ -136,6 +180,8 @@ internal static class SmokeTest
         window.Navigate(page);
         await Task.Delay(folder == null ? 150 : 450);
         if (folder == null) return;
+        // A busy computer may not have drawn the page yet.
+        for (int i = 0; i < 5; i++) await NextFrameAsync();
         var image = new RenderTargetBitmap();
         await image.RenderAsync(window.RootElement);
         byte[] pixels = (await image.GetPixelsAsync()).ToArray();
@@ -143,5 +189,14 @@ internal static class SmokeTest
         var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, file.AsRandomAccessStream());
         encoder.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore, (uint)image.PixelWidth, (uint)image.PixelHeight, 96, 96, pixels);
         await encoder.FlushAsync();
+    }
+
+    private static async Task NextFrameAsync()
+    {
+        var drawn = new TaskCompletionSource();
+        void OnRendering(object sender, object e) => drawn.TrySetResult();
+        CompositionTarget.Rendering += OnRendering;
+        try { await drawn.Task; }
+        finally { CompositionTarget.Rendering -= OnRendering; }
     }
 }

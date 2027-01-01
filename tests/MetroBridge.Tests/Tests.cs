@@ -233,6 +233,8 @@ public static class Tests
 				}
 			}
 		}
+		// The texts are part of what some tests compare, so the language does not depend on the computer.
+		Strings.Current=new Strings(LanguageTests.Shipped(),System.Globalization.CultureInfo.InvariantCulture,"ko-KR");
 		var c=Sample();
 		Check("calibration all pairs",()=>{c.Validate();for(uint p=0;p<6;p++)for(uint b=0;b<10;b++){uint raw=p|(b<<4)|256;Equal(Calibration.Power[p],c.Decode(raw,Calibration.Power));Equal(Calibration.Brake[b],c.Decode(raw,Calibration.Brake));Equal(true,c.Pressed(raw,"A"));}});
 		Check("POV pattern and combinations",()=>{var state=new Snapshot {Buttons=5,Pov=4500,Axes=new uint[6]};Equal(5ul|(3ul<<32),state.Pattern);state.Pov=65535;Equal(5ul,state.Pattern);var sample=Sample();sample.Samples["A"]=1ul<<32;sample.Validate();state.Pov=0;Equal(true,sample.Pressed(state.Pattern,"A"));});
@@ -251,6 +253,7 @@ public static class Tests
 		TestHid();
 		Check("JRETS 35 button assignments, pulses, chord and settings",MetroBridge.Jrets.JretsTests.Buttons);
 		Check("JRETS physical decoding and 600 notch targets",MetroBridge.Jrets.JretsTests.Decoding);
+		foreach(var test in LanguageTests.All) Check(test.Key,test.Value);
 		// The host tests mostly wait on their own simulated devices, so they run side by side.
 		var hostTests=BridgeHostTests.All.Select(test=>new {test.Key,Run=System.Threading.Tasks.Task.Factory.StartNew(test.Value,System.Threading.Tasks.TaskCreationOptions.LongRunning)}).ToArray();
 		foreach(var test in hostTests) Check(test.Key,()=>test.Run.GetAwaiter().GetResult());

@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using MetroBridge.App.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -8,6 +9,8 @@ namespace MetroBridge.App.Pages;
 
 public sealed partial class SettingsPage : Page
 {
+    private sealed record LanguageChoice(string Language, string Name) { public override string ToString() => Name; }
+
     private readonly BridgeService bridge = App.Bridge;
     private bool loading;
 
@@ -16,15 +19,36 @@ public sealed partial class SettingsPage : Page
         loading = true;
         InitializeComponent();
         loading = false;
-        AboutCard.Header = "MetroBridge " + typeof(App).Assembly.GetName().Version.ToString(3);
+        AboutCard.Header = "MetroBridge " + App.Version.ToString(3);
+        RepositoryLink.NavigateUri = Updates.Repository;
+        ShowLanguages();
+        Strings.PropertyChanged += (sender, e) =>
+        {
+            ShowLanguages();
+            DispatcherQueue.TryEnqueue(() => DrivePage.Reselect(ThemeBox));
+        };
         bridge.SettingsChanged += Show;
         bridge.StatusUpdated += ShowBusy;
         Loaded += (sender, e) => { Show(); ShowBusy(); };
     }
 
+    public Strings Strings => App.Strings;
+
+    private void ShowLanguages()
+    {
+        bool wasLoading = loading;
+        loading = true;
+        var languages = Strings.Catalog.Languages.Select(x => new LanguageChoice(x.Locale, x.DisplayName))
+            .Prepend(new LanguageChoice(Strings.SystemLanguage, Strings.Get("settings.language.system"))).ToList();
+        LanguageBox.ItemsSource = languages;
+        LanguageBox.SelectedItem = languages.Find(x => x.Language == Strings.Language);
+        loading = wasLoading;
+    }
+
     private void Show()
     {
         loading = true;
+        UpdateSwitch.IsOn = App.Preferences.CheckUpdates;
         var settings = bridge.Settings;
         AutoSwitch.IsOn = settings.AutoConnect;
         ReconnectSwitch.IsOn = settings.Reconnect;
@@ -43,6 +67,17 @@ public sealed partial class SettingsPage : Page
     }
 
     private void OnChanged(object sender, RoutedEventArgs e) => Save();
+
+    private void OnLanguageChanged(object sender, SelectionChangedEventArgs e)
+    {
+        // The list is rebuilt in the new language, which must wait until the list has finished this change.
+        if (!loading && LanguageBox.SelectedItem is LanguageChoice choice) DispatcherQueue.TryEnqueue(() => App.SetLanguage(choice.Language));
+    }
+
+    private void OnUpdateChanged(object sender, RoutedEventArgs e)
+    {
+        if (!loading) App.Prefer(x => x.CheckUpdates = UpdateSwitch.IsOn);
+    }
 
     private void OnNumberChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
     {
@@ -73,7 +108,7 @@ public sealed partial class SettingsPage : Page
         var picker = new FileSavePicker(App.Window.AppWindow.Id) { SuggestedFileName = "metro-settings", DefaultFileExtension = ".json" };
         picker.FileTypeChoices.Add("JSON", [".json"]);
         var file = await picker.PickSaveFileAsync();
-        if (file != null && bridge.Export(file.Path)) App.Window.Notify("설정을 내보냈습니다.");
+        if (file != null && bridge.Export(file.Path)) App.Window.Notify(Strings.Get("settings.file.exported"));
     }
 
     private async void OnImport(object sender, RoutedEventArgs e)
@@ -81,6 +116,6 @@ public sealed partial class SettingsPage : Page
         var picker = new FileOpenPicker(App.Window.AppWindow.Id);
         picker.FileTypeFilter.Add(".json");
         var file = await picker.PickSingleFileAsync();
-        if (file != null && bridge.Import(file.Path)) App.Window.Notify("설정을 가져왔습니다.");
+        if (file != null && bridge.Import(file.Path)) App.Window.Notify(Strings.Get("settings.file.imported"));
     }
 }

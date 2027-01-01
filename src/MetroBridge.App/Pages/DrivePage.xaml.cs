@@ -21,12 +21,27 @@ public sealed partial class DrivePage : Page
         BrakeStrip.SetLabels(Calibration.Brake);
         ButtonStrip.SetLabels(Calibration.Buttons);
         loading = false;
+        // The closed boxes keep the text their selection was made with. The items themselves change after this event.
+        Strings.PropertyChanged += (sender, e) => DispatcherQueue.TryEnqueue(() =>
+        {
+            loading = true;
+            foreach (var box in new[] { DsdBox, ReverserBox }) Reselect(box);
+            loading = false;
+        });
         bridge.SettingsChanged += ShowSettings;
         bridge.StatusUpdated += ShowStatus;
         Loaded += (sender, e) => { ShowSettings(); ShowStatus(); };
     }
 
+    public Strings Strings => App.Strings;
     private bool IsJrets => bridge.Settings.Target == GameTarget.Jrets;
+
+    internal static void Reselect(ComboBox box)
+    {
+        int index = box.SelectedIndex;
+        box.SelectedIndex = -1;
+        box.SelectedIndex = index;
+    }
 
     private void ShowSettings()
     {
@@ -67,11 +82,13 @@ public sealed partial class DrivePage : Page
         OutputPower.Text = view.OutputPower ?? "—";
         OutputBrake.Text = view.OutputBrake ?? "—";
 
-        TargetToggle.IsEnabled = ConnectionGroup.IsEnabled = !status.Busy;
+        // Another connection must not start while an elevated copy is about to replace this one.
+        TargetToggle.IsEnabled = ConnectionGroup.IsEnabled = !status.Busy && !restarting;
+        ConnectButton.IsEnabled = !restarting;
         ConnectButton.Visibility = status.Busy ? Visibility.Collapsed : Visibility.Visible;
         DisconnectButton.Visibility = status.Busy ? Visibility.Visible : Visibility.Collapsed;
         DisconnectButton.IsEnabled = status.Requested;
-        ConnectButton.Content = bridge.NeedsElevation ? "관리자로 연결" : "연결";
+        ConnectButton.Content = bridge.NeedsElevation ? Strings.Get("drive.button.connect.admin") : Strings.Get("drive.button.connect");
         SyncButton.IsEnabled = status.InputPresent;
 
         bool sending = jrets ? view.Synchronized : status.Connected && view.OutputPower != null;
@@ -84,39 +101,39 @@ public sealed partial class DrivePage : Page
 
     private (string, string) DescribeHmmsim(BridgeStatus status)
     {
-        if (!status.Busy) return ("연결 안 됨", "컨트롤러 입력은 연결하지 않아도 확인할 수 있습니다.");
-        if (!status.Requested) return ("연결 해제 중", bridge.Settings.Port);
-        if (!status.Connected) return ("연결 시도 중", bridge.Settings.Port + " 포트를 여는 중입니다.");
-        if (!status.InputPresent) return ("컨트롤러 대기", status.View.OutputBrake != null
-            ? "컨트롤러가 분리되어 비상제동을 송신합니다. 다시 연결한 뒤 실제 P0에서 동기화하세요."
-            : "컨트롤러를 연결하고 입력이 안정되기를 기다리세요.");
-        if (status.View.OutputPower == null) return ("송신 대기", status.View.NeedsPowerSync ? "역행 핸들을 실제 P0에 놓고 P0 동기화를 누르세요." : "컨트롤러 입력이 안정되기를 기다립니다.");
-        return ("Hmmsim Metro로 송신 중", bridge.Settings.Port + " · " + bridge.Settings.ProfileName);
+        if (!status.Busy) return (Strings.Get("drive.status.idle.title"), Strings.Get("drive.status.idle.hmmsim"));
+        if (!status.Requested) return (Strings.Get("drive.status.closing.title"), bridge.Settings.Port);
+        if (!status.Connected) return (Strings.Get("drive.status.opening.title"), Strings.Format("drive.status.opening.hmmsim", ("port", bridge.Settings.Port)));
+        if (!status.InputPresent) return (Strings.Get("drive.status.waiting.title"), status.View.OutputBrake != null
+            ? Strings.Get("drive.status.waiting.emergency")
+            : Strings.Get("drive.status.waiting.settle"));
+        if (status.View.OutputPower == null) return (Strings.Get("drive.status.standby.title"), status.View.NeedsPowerSync ? Strings.Get("drive.status.standby.sync") : Strings.Get("input.settling"));
+        return (Strings.Get("drive.status.sending.hmmsim"), bridge.Settings.Port + " · " + bridge.Settings.ProfileName);
     }
 
     private (string, string) DescribeJrets(BridgeStatus status)
     {
         if (!status.Busy)
         {
-            if (bridge.NeedsElevation) return ("연결 안 됨", "가상 컨트롤러를 만들려면 관리자 권한으로 다시 시작해야 합니다.");
-            return ("연결 안 됨", bridge.Buttons.IsEmpty ? "지정된 버튼 기능이 없습니다. JRETS 버튼에서 먼저 지정할 수 있습니다." : "연결하면 가상 Xbox 360 컨트롤러를 만듭니다.");
+            if (bridge.NeedsElevation) return (Strings.Get("drive.status.idle.title"), Strings.Get("drive.status.idle.elevate"));
+            return (Strings.Get("drive.status.idle.title"), bridge.Buttons.IsEmpty ? Strings.Get("drive.status.idle.nobuttons") : Strings.Get("drive.status.idle.jrets"));
         }
-        if (!status.Requested) return ("연결 해제 중", "가상 컨트롤러를 제거하고 있습니다.");
-        if (!status.Connected) return ("가상 컨트롤러 생성 중", "잠시 기다려 주세요.");
-        if (!status.InputPresent) return ("컨트롤러 대기", "SLPH-00051을 연결하세요. 가상 컨트롤러는 유지됩니다.");
-        if (status.View.Synchronized) return ("JRETS로 송신 중", "게임 HUD의 노치와 게임 출력이 다르면 다시 동기화하세요.");
-        return ("동기화 대기", status.View.GameForeground ? "노치를 맞추고 SELECT+START를 1초 누르세요." : "게임 창으로 전환한 뒤 SELECT+START를 1초 누르세요.");
+        if (!status.Requested) return (Strings.Get("drive.status.closing.title"), Strings.Get("drive.status.closing.jrets"));
+        if (!status.Connected) return (Strings.Get("drive.status.creating.title"), Strings.Get("drive.status.creating.desc"));
+        if (!status.InputPresent) return (Strings.Get("drive.status.waiting.title"), Strings.Get("drive.status.waiting.jrets"));
+        if (status.View.Synchronized) return (Strings.Get("drive.status.sending.jrets"), Strings.Get("drive.status.sending.jrets.desc"));
+        return (Strings.Get("drive.status.unsynced.title"), status.View.GameForeground ? Strings.Get("drive.status.unsynced.ready") : Strings.Get("drive.status.unsynced.switch"));
     }
 
-    private static string DescribeInput(BridgeStatus status)
+    private string DescribeInput(BridgeStatus status)
     {
-        if (!status.InputPresent) return string.IsNullOrEmpty(status.InputError) ? "컨트롤러가 연결되지 않았습니다." : status.InputError;
+        if (!status.InputPresent) return string.IsNullOrEmpty(status.InputError) ? Strings.Get("drive.hint.nocontroller") : status.InputError;
         var view = status.View;
         if (view.NeedsPowerSync) return status.Target == GameTarget.Jrets
-            ? "P0과 P4의 신호가 같아 동기화 전에는 역행 위치를 표시하지 않습니다."
-            : "P0과 P4의 신호가 같습니다. 역행 핸들을 실제 P0에 놓고 동기화하세요.";
-        if (view.Brake != null && Array.IndexOf(Calibration.Brake, view.Brake) < 0) return "제동 핸들이 노치 사이에 있어 직전 위치를 유지합니다. " + view.Brake;
-        return view.Power == null || view.Brake == null ? "핸들 위치를 확인하는 중입니다." : "";
+            ? Strings.Get("drive.hint.sync.jrets")
+            : Strings.Get("drive.hint.sync.hmmsim");
+        if (view.Brake != null && Array.IndexOf(Calibration.Brake, view.Brake) < 0) return Strings.Format("drive.hint.between", ("position", view.Brake));
+        return view.Power == null || view.Brake == null ? Strings.Get("drive.hint.checking") : "";
     }
 
     private void OnTargetChanged(object sender, SelectionChangedEventArgs e)
@@ -158,12 +175,20 @@ public sealed partial class DrivePage : Page
 
     private void OnSynchronize(object sender, RoutedEventArgs e) => bridge.Try(bridge.Host.SynchronizeP0);
 
+    private bool restarting;
+
     private async void OnConnect(object sender, RoutedEventArgs e)
     {
         if (!bridge.NeedsElevation) { bridge.Connect(); return; }
-        if (await App.Window.ConfirmAsync("관리자 권한 필요", "JRETS용 가상 컨트롤러를 만들려면 관리자 권한이 필요합니다. MetroBridge를 다시 시작하고 바로 연결할까요?", "다시 시작")
-            && (App.Window.MayClose == null || await App.Window.MayClose())
-            && bridge.RestartElevated()) App.Window.Close(true);
+        if (restarting) return;
+        restarting = true;
+        try
+        {
+            if (await App.Window.ConfirmAsync(Strings.Get("drive.elevate.title"), Strings.Get("drive.elevate.body"), Strings.Get("drive.elevate.accept"))
+                && (App.Window.MayClose == null || await App.Window.MayClose())
+                && await bridge.RestartElevatedAsync()) App.Window.Close(true);
+        }
+        finally { restarting = false; }
     }
 
     private void OnDisconnect(object sender, RoutedEventArgs e) => bridge.Disconnect();

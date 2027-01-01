@@ -10,7 +10,11 @@ public sealed partial class NotchCell : UserControl
 {
     private NotchState state;
 
-    public NotchCell() { InitializeComponent(); }
+    public NotchCell()
+    {
+        InitializeComponent();
+        App.Strings.PropertyChanged += (sender, e) => UpdateName();
+    }
 
     public string Text
     {
@@ -35,5 +39,5 @@ public sealed partial class NotchCell : UserControl
         }
     }
 
-    private void UpdateName() => AutomationProperties.SetName(this, state is NotchState.Current or NotchState.Emergency ? Text + " 현재 위치" : Text);
+    private void UpdateName() => AutomationProperties.SetName(this, state is NotchState.Current or NotchState.Emergency ? App.Strings.Format("notch.current", ("name", Text)) : Text);
 }

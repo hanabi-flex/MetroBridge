@@ -51,7 +51,7 @@ namespace MetroBridge
 			Guid guid;
 			HidD_GetHidGuid(out guid);
 			IntPtr set=SetupDiGetClassDevs(ref guid,null,IntPtr.Zero,0x12);
-			if(set==new IntPtr(-1)) throw new IOException("HID 장치 검색 실패: "+Marshal.GetLastWin32Error());
+			if(set==new IntPtr(-1)) throw new IOException(Strings.Current.Format("error.hid.search",("code",Marshal.GetLastWin32Error())));
 			try
 			{
 				for(uint index=0;;index++)
@@ -85,13 +85,13 @@ namespace MetroBridge
 			handle=CreateFile(Identity,0x80000000,3,IntPtr.Zero,3,0x40000000,IntPtr.Zero);
 			try
 			{
-				if(handle.IsInvalid) throw new IOException("HID 장치 연결 실패: "+Marshal.GetLastWin32Error());
+				if(handle.IsInvalid) throw new IOException(Strings.Current.Format("error.hid.open",("code",Marshal.GetLastWin32Error())));
 				IntPtr data;
-				if(!HidD_GetPreparsedData(handle,out data)) throw new IOException("HID 보고서 정보 확인 실패");
+				if(!HidD_GetPreparsedData(handle,out data)) throw new IOException(Strings.Current.Get("error.hid.info"));
 				Caps caps;
-				try { if(HidP_GetCaps(data,out caps)!=0x110000) throw new IOException("HID 장치 형식 확인 실패"); }
+				try { if(HidP_GetCaps(data,out caps)!=0x110000) throw new IOException(Strings.Current.Get("error.hid.type")); }
 				finally { HidD_FreePreparsedData(data); }
-				if(caps.UsagePage!=1 || caps.Usage!=4 || caps.InputLength!=8) throw new IOException("지원하지 않는 HID 보고서 형식");
+				if(caps.UsagePage!=1 || caps.Usage!=4 || caps.InputLength!=8) throw new IOException(Strings.Current.Get("error.hid.format"));
 				HidD_SetNumInputBuffers(handle,128);
 				stream=new FileStream(handle,FileAccess.Read,8,true);
 			}
@@ -111,9 +111,9 @@ namespace MetroBridge
 					try { read.GetAwaiter().GetResult(); }
 					catch(IOException) { }
 					catch(OperationCanceledException) { }
-					throw new IOException("HID 입력 응답 시간 초과");
+					throw new IOException(Strings.Current.Get("error.hid.timeout"));
 				}
-				if(read.GetAwaiter().GetResult()!=report.Length) throw new IOException("HID 보고서 길이가 일치하지 않습니다.");
+				if(read.GetAwaiter().GetResult()!=report.Length) throw new IOException(Strings.Current.Get("error.hid.length"));
 				return Snapshot.FromHid(report);
 			}
 			catch { Dispose(); throw; }

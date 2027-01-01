@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using MetroBridge.Jrets;
 using Microsoft.UI.Dispatching;
 
@@ -32,6 +33,8 @@ public sealed class BridgeService
     public event Action StatusUpdated;
     /// <summary>Raised on the interface thread when devices, profiles or other settings change.</summary>
     public event Action SettingsChanged;
+    /// <summary>Raised with the old and the new name before <see cref="SettingsChanged"/> when a default profile follows the language.</summary>
+    public event Action<string, string> ProfileRenamed;
     public event Action<string> LineAdded;
     public event Action<string> Failed;
 
@@ -90,8 +93,8 @@ public sealed class BridgeService
         Update();
     }
 
-    /// <summary>Starts an elevated copy that connects by itself. Returns false when the user declines.</summary>
-    public bool RestartElevated()
+    /// <summary>Starts an elevated copy that connects by itself. Returns false when this copy must stay open, such as after the user declines.</summary>
+    public async Task<bool> RestartElevatedAsync()
     {
         bool started = false;
         Try(() =>
@@ -99,12 +102,20 @@ public sealed class BridgeService
             Settings.Save(EnsureDirectory(settingsPath));
             try
             {
-                using var process = Process.Start(new ProcessStartInfo(Environment.ProcessPath, new[] { ConnectArgument, DataArgument, Directory }) { UseShellExecute = true, Verb = "runas" });
+                using var process = Process.Start(new ProcessStartInfo(Edition.StartPath, new[] { ConnectArgument, DataArgument, Directory }) { UseShellExecute = true, Verb = "runas" });
                 started = true;
             }
             catch (Win32Exception e) when (e.NativeErrorCode == 1223) { }
         });
-        return started;
+        if (!started || !Edition.IsInstalled) return started;
+        // Windows starts the installed edition on its own time and needs this copy until then.
+        for (int i = 0; i < 100; i++)
+        {
+            if (SingleInstance.IsAnotherRunning()) return true;
+            await Task.Delay(200);
+        }
+        Report(Strings.Current.Get("drive.elevate.failed"));
+        return false;
     }
 
     /// <summary>Changes settings while disconnected and saves them.</summary>
@@ -115,6 +126,15 @@ public sealed class BridgeService
         try { Settings.Save(EnsureDirectory(settingsPath)); }
         finally { if (notify) SettingsChanged?.Invoke(); }
     });
+
+    public void TranslateDefaultNames()
+    {
+        List<(string Old, string New)> renamed = [];
+        Try(() => Host.Change(x => renamed = x.TranslateDefaultNames(Strings.Current)));
+        if (renamed.Count == 0) return;
+        foreach (var (old, name) in renamed) ProfileRenamed?.Invoke(old, name);
+        Change(x => { });
+    }
 
     public bool SaveButtons(ButtonMapping mapping) => Try(() =>
     {
@@ -129,6 +149,7 @@ public sealed class BridgeService
     public bool Import(string path) => Try(() =>
     {
         var imported = Settings.Load(path);
+        imported.TranslateDefaultNames(Strings.Current);
         Host.Replace(imported);
         Settings.Save(EnsureDirectory(settingsPath));
         SettingsChanged?.Invoke();
@@ -185,7 +206,7 @@ public sealed class BridgeService
             string kept = Path.ChangeExtension(path, ".invalid.json");
             try { File.Copy(path, kept, true); }
             catch (IOException) { }
-            startupFailures.Add(Path.GetFileName(path) + " 읽기 오류: " + e.Message + " 기존 파일은 " + Path.GetFileName(kept) + "에 보관했습니다.");
+            startupFailures.Add(Strings.Current.Format("file.unreadable", ("file", Path.GetFileName(path)), ("reason", e.Message), ("kept", Path.GetFileName(kept))));
             return null;
         }
     }

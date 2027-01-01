@@ -1,8 +1,15 @@
-param([string]$Dotnet = 'dotnet')
+# Without a certificate the installer is built but not signed, and Windows does not install it.
+param([string]$Dotnet = 'dotnet', [string]$CertificateThumbprint, [string]$TimestampUrl)
 
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
+if ($CertificateThumbprint -and !$TimestampUrl) { throw 'Signing needs -TimestampUrl. Without a time stamp nobody can install it after the certificate expires.' }
+
+[xml]$properties = Get-Content Directory.Build.props -Raw
+$programVersion = ([string]$properties.Project.PropertyGroup.Version).Trim()
+[xml]$packageManifest = Get-Content src\MetroBridge.App\Package.appxmanifest -Raw
+if ($packageManifest.Package.Identity.Version -ne "$programVersion.0") { throw "Package.appxmanifest must have version $programVersion.0 like Directory.Build.props." }
 
 # HIDMaestro is not on NuGet, so its official release is unpacked into dist.
 $dependency = 'dist\hidmaestro'
@@ -40,7 +47,7 @@ foreach ($library in $libraries -replace '^runtimepack\.', '') {
     if ($files.BaseName -contains 'license') { continue }
     # Some packages only name their licence in the package description.
     $package = ([xml](Get-Content (Join-Path $folder *.nuspec) -Raw -Encoding UTF8)).package.metadata
-    $text = if ($package.license.InnerText -eq 'MIT') { (Get-Content LICENSE -Raw -Encoding UTF8) -replace 'Copyright[^\r\n]*', $package.copyright }
+    $text = if ($package.license.InnerText -eq 'MIT') { (Get-Content LICENSE -Raw -Encoding UTF8) -creplace 'Copyright \(c\)[^\r\n]*', $package.copyright }
         elseif ($package.licenseUrl) { "$($package.copyright)`r`n`r`nLicense terms: $($package.licenseUrl)`r`n" }
         else { throw "$library does not say how it is licensed." }
     Set-Content ($prefix + 'LICENSE.txt') "$($library.Replace('/', ' '))`r`n$($package.projectUrl)`r`n`r`n$text" -Encoding UTF8 -NoNewline
@@ -56,4 +63,57 @@ $testsFailed = $LASTEXITCODE -ne 0
 $smoke.WaitForExit()
 if ($testsFailed) { throw 'Tests failed.' }
 if ($smoke.ExitCode -ne 0) { throw 'GUI smoke test failed.' }
-Write-Host 'Built dist\MetroBridge\MetroBridge.exe'
+
+# The installer takes the licences collected above, so it is built after the portable folder.
+if (Test-Path dist\msix) { Remove-Item dist\msix -Recurse -Force }
+& $Dotnet build src\MetroBridge.App\MetroBridge.App.csproj -c Release -p:Msix=true
+if ($LASTEXITCODE -ne 0) { throw 'Installer build failed.' }
+$built = @(Get-ChildItem dist\msix -Recurse -Filter *.msix)
+if ($built.Count -ne 1) { throw "Expected one installer, found $($built.Count)." }
+$installer = "dist\MetroBridge-v$programVersion-win-x64.msix"
+Copy-Item $built[0].FullName $installer -Force
+
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$content = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $installer))
+try {
+    $names = $content.Entries.FullName
+    foreach ($required in 'MetroBridge.exe', 'resources.pri', 'lang/ko-KR.json', 'lang/en-US.json', 'lang/ja-JP.json', 'licenses/MetroBridge-LICENSE.txt', 'licenses/HIDMaestro-LICENSE.txt') {
+        if ($names -notcontains $required) { throw "The installer does not contain $required." }
+    }
+    # The portable executable looks for the Windows App SDK in bin, which the installer does not have.
+    $reader = New-Object IO.StreamReader($content.GetEntry('MetroBridge.exe').Open(), [Text.Encoding]::ASCII)
+    if ($reader.ReadToEnd().Contains('MICROSOFT_WINDOWSAPPRUNTIME_BASE_DIRECTORY')) { throw 'The installer contains the portable executable.' }
+    $reader.Dispose()
+} finally { $content.Dispose() }
+
+if ($CertificateThumbprint) {
+    $signtool = @(Get-ChildItem (Join-Path $packages 'microsoft.windows.sdk.buildtools\*\bin\*\x64\signtool.exe') | Sort-Object FullName)[-1].FullName
+    & $signtool sign /fd SHA256 /sha1 $CertificateThumbprint /tr $TimestampUrl /td SHA256 $installer
+    if ($LASTEXITCODE -ne 0) { throw 'Signing failed.' }
+    # Users must import a self-signed certificate before Windows accepts the installer. This is the public part only.
+    $certificate = Get-Item "Cert:\CurrentUser\My\$CertificateThumbprint"
+    if ($certificate.Subject -eq $certificate.Issuer) { [IO.File]::WriteAllBytes((Join-Path $PWD 'dist\MetroBridge.cer'), $certificate.RawData) }
+} else { Write-Warning "$installer is not signed, so Windows does not install it." }
+
+# The portable ZIP also carries the documents.
+$staging = 'dist\portable'
+if (Test-Path $staging) { Remove-Item $staging -Recurse -Force }
+Copy-Item dist\MetroBridge $staging -Recurse
+Copy-Item README*.md, CHANGELOG*.md, LICENSE, docs, measurements $staging -Recurse
+$portable = "dist\MetroBridge-v$programVersion-win-x64.zip"
+if (Test-Path $portable) { Remove-Item $portable }
+# CreateFromDirectory writes backslashes in Windows PowerShell, which other programs do not read as folders.
+$root = (Resolve-Path $staging).Path
+$archive = [IO.Compression.ZipFile]::Open((Join-Path $PWD $portable), 'Create')
+try {
+    foreach ($file in Get-ChildItem $root -Recurse -File) {
+        $name = $file.FullName.Substring($root.Length + 1).Replace('\', '/')
+        $null = [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $file.FullName, $name, 'Optimal')
+    }
+} finally { $archive.Dispose() }
+Remove-Item $staging -Recurse -Force
+foreach ($file in $portable, $installer) {
+    $hash = (Get-FileHash $file -Algorithm SHA256).Hash.ToLowerInvariant()
+    [IO.File]::WriteAllText((Join-Path $PWD "$file.sha256"), "$hash  $(Split-Path $file -Leaf)`n")
+    Write-Host "Built $file"
+}

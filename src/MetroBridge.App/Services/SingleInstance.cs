@@ -25,6 +25,15 @@ internal static partial class SingleInstance
         return true;
     }
 
+    public static bool IsAnotherRunning()
+    {
+        using var current = Process.GetCurrentProcess();
+        bool found = false;
+        foreach (var process in Process.GetProcessesByName(current.ProcessName))
+            using (process) found |= process.Id != current.Id && process.SessionId == current.SessionId;
+        return found;
+    }
+
     private static bool TryOwn()
     {
         try

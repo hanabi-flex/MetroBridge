@@ -144,7 +144,7 @@ namespace MetroBridge
                 {
                     settings.Calibration.Validate();
                     if (selected == null || settings.Calibration.Device != selected.Identity || string.IsNullOrEmpty(settings.Port))
-                        throw new InvalidOperationException("장치 캘리브레이션 및 COM 포트를 확인하세요.");
+                        throw new InvalidOperationException(Strings.Current.Get("error.connect.setup"));
                 }
                 manualFrame = null;
                 requested = true;
@@ -158,10 +158,10 @@ namespace MetroBridge
             lock (gate)
             {
                 if (!ready || selected == null || latestDevice != selected || Now - stableSince < StableMs)
-                    throw new InvalidOperationException("P0에 고정한 후 다시 동기화하세요.");
+                    throw new InvalidOperationException(Strings.Current.Get("error.sync.hold"));
                 settings.Calibration.Validate();
                 if (settings.Calibration.Decode(latest.Pattern, Calibration.Power) != "P0/P4")
-                    throw new InvalidOperationException("역행을 실제 P0 위치로 이동하세요.");
+                    throw new InvalidOperationException(Strings.Current.Get("error.sync.notp0"));
                 syncPattern = latest.Pattern;
             }
         }
@@ -172,7 +172,7 @@ namespace MetroBridge
             lock (gate)
             {
                 if (!ready || selected == null || latestDevice != selected || Now - stableSince < Math.Max(StableMs, settings.Filter))
-                    throw new InvalidOperationException("입력이 안정된 후 다시 등록하세요.");
+                    throw new InvalidOperationException(Strings.Current.Get("error.capture.unstable"));
                 device = selected.Identity;
                 return latest.Pattern;
             }
@@ -183,7 +183,7 @@ namespace MetroBridge
             frame = Protocol.Validate(frame);
             lock (gate)
             {
-                if (!connected || settings.Target != GameTarget.Hmmsim) throw new InvalidOperationException("먼저 Hmmsim Metro에 연결하세요.");
+                if (!connected || settings.Target != GameTarget.Hmmsim) throw new InvalidOperationException(Strings.Current.Get("error.connect.first"));
                 manualFrame = frame;
             }
         }
@@ -224,7 +224,7 @@ namespace MetroBridge
 
         private void EnsureIdle()
         {
-            if (Active) throw new InvalidOperationException("연결을 해제한 후 변경하세요.");
+            if (Active) throw new InvalidOperationException(Strings.Current.Get("error.connect.busy"));
         }
 
         private void SelectLocked(IController device)
@@ -315,15 +315,15 @@ namespace MetroBridge
             {
                 if (attachedSince < 0) attachedSince = Now;
                 ready = Now - attachedSince >= SettleMs;
-                if (!ready) inputError = "컨트롤러 입력이 안정되기를 기다립니다.";
+                if (!ready) inputError = Strings.Current.Get("input.settling");
                 return;
             }
-            if (ready && snapshot != null) LogFailure("컨트롤러 분리: 다시 연결한 뒤 실제 P0에서 동기화하세요.");
+            if (ready && snapshot != null) LogFailure(Strings.Current.Get("log.controller.lost"));
             attachedSince = -1;
             ready = false;
             if (snapshot == null) return;
             ControllerLost = true;
-            inputError = "USB 변환기에 컨트롤러가 연결되지 않았습니다.";
+            inputError = Strings.Current.Get("input.detached");
         }
 
         private void Work()

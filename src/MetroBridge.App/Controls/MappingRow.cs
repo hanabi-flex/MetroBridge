@@ -12,44 +12,40 @@ public sealed partial class MappingRow : Grid
 {
     private sealed record Choice(string Value, string Label) { public override string ToString() => Label; }
 
-    private static readonly Dictionary<string, string> FunctionNames = new()
-    {
-        [""] = "미할당", ["ADS"] = "교직절환", ["ELBCOS"] = "회생제동차단", ["HLpS"] = "전조등",
-        ["HLpDS"] = "전조등 반감", ["TLS"] = "시간표등", ["BzS3"] = "승무원 연락부저", ["PanDS"] = "판타 하강",
-        ["PanUS"] = "판타 상승", ["MCBCS"] = "MCB 투입", ["MCBOS"] = "MCB 차단", ["EPanDS"] = "비상 판타 하강",
-        ["ACMCS"] = "보조공기압축기", ["PBS"] = "주차제동", ["15KS"] = "15km/h", ["ASOS"] = "특수운전",
-        ["Klaxon"] = "경적", ["WWS"] = "창닦이", ["DHS"] = "출입문 반감", ["DOSL"] = "왼쪽 출입문 열림",
-        ["DCSL"] = "왼쪽 출입문 닫힘", ["DROSL"] = "왼쪽 출입문 재개폐", ["DoorKeyL"] = "왼쪽 출입문 키",
-        ["DOSR"] = "오른쪽 출입문 열림", ["DCSR"] = "오른쪽 출입문 닫힘", ["DROSR"] = "오른쪽 출입문 재개폐",
-        ["DoorKeyR"] = "오른쪽 출입문 키", ["DSD"] = "DSD", ["Reverser"] = "역전기"
-    };
-    private static readonly Choice[] Functions = new[] { "" }.Concat(Protocol.Switches.Keys.OrderBy(x => FunctionNames.GetValueOrDefault(x, x)))
-        .Select(x => new Choice(x, x == "" ? FunctionNames[x] : FunctionNames.TryGetValue(x, out string name) && name != x ? name + " (" + x + ")" : x)).ToArray();
-    private static readonly Choice[] Modes = [new("Hold", "누르는 동안"), new("Toggle", "토글"), new("Pulse", "단발")];
+    // These functions are shown as they are written in the protocol.
+    private static readonly Dictionary<string, string> Untranslated = new() { ["DSD"] = "DSD", ["15KS"] = "15km/h" };
+    private static Strings Strings => App.Strings;
 
+    private readonly string button;
     private readonly ComboBox function, mode, active, inactive;
     private bool loading;
     public event Action Edited;
 
     public MappingRow(string button)
     {
+        this.button = button;
         ColumnSpacing = 8;
         foreach (var width in new[] { new GridLength(64), new GridLength(3, GridUnitType.Star), new GridLength(2, GridUnitType.Star), new GridLength(1.5, GridUnitType.Star), new GridLength(1.5, GridUnitType.Star) })
             ColumnDefinitions.Add(new ColumnDefinition { Width = width });
         Children.Add(new TextBlock { Text = button, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 7) });
-        function = Add(1, button, "기능", Functions);
-        mode = Add(2, button, "동작", Modes);
-        active = Add(3, button, "활성 값", null);
-        inactive = Add(4, button, "비활성 값", null);
+        function = Add(1);
+        mode = Add(2);
+        active = Add(3);
+        inactive = Add(4);
+        ShowTexts(new Mapping());
         function.SelectionChanged += (sender, e) => { if (!loading) { ShowValues(null, null); Edited?.Invoke(); } };
         foreach (var box in new[] { mode, active, inactive }) box.SelectionChanged += (sender, e) => { if (!loading) Edited?.Invoke(); };
     }
 
+    /// <summary>Shows the row in the language chosen now and keeps what is selected.</summary>
+    public void Translate() => ShowTexts(Read());
+
     public void Show(Mapping mapping)
     {
         loading = true;
-        function.SelectedItem = Functions.First(x => x.Value == mapping.Key);
-        mode.SelectedItem = Modes.FirstOrDefault(x => x.Value == mapping.Mode) ?? Modes[0];
+        function.SelectedItem = ((Choice[])function.ItemsSource).First(x => x.Value == mapping.Key);
+        var modes = (Choice[])mode.ItemsSource;
+        mode.SelectedItem = modes.FirstOrDefault(x => x.Value == mapping.Mode) ?? modes[0];
         loading = false;
         ShowValues(mapping.Active, mapping.Inactive);
     }
@@ -59,6 +55,24 @@ public sealed partial class MappingRow : Grid
         Key = ((Choice)function.SelectedItem).Value, Mode = ((Choice)mode.SelectedItem).Value,
         Active = (string)active.SelectedItem, Inactive = (string)inactive.SelectedItem
     };
+
+    private void ShowTexts(Mapping mapping)
+    {
+        loading = true;
+        foreach (var (box, name) in new[] { (function, "function"), (mode, "mode"), (active, "active"), (inactive, "inactive") })
+        {
+            string header = Strings.Get("mapping." + name);
+            box.Header = header;
+            AutomationProperties.SetName(box, button + " " + header);
+        }
+        function.ItemsSource = Protocol.Switches.Keys
+            .Select(key => new Choice(key, Untranslated.GetValueOrDefault(key) ?? Strings.Get("mapping.key." + key)))
+            .OrderBy(x => x.Label)
+            .Select(x => x.Label == x.Value ? x : x with { Label = x.Label + " (" + x.Value + ")" })
+            .Prepend(new Choice("", Strings.Get("mapping.key.none"))).ToArray();
+        mode.ItemsSource = new[] { "Hold", "Toggle", "Pulse" }.Select(x => new Choice(x, Strings.Get("mapping.mode." + x.ToLowerInvariant()))).ToArray();
+        Show(mapping);
+    }
 
     private void ShowValues(string on, string off)
     {
@@ -75,10 +89,9 @@ public sealed partial class MappingRow : Grid
         loading = false;
     }
 
-    private ComboBox Add(int column, string button, string header, object items)
+    private ComboBox Add(int column)
     {
-        var box = new ComboBox { Header = header, ItemsSource = items, HorizontalAlignment = HorizontalAlignment.Stretch };
-        AutomationProperties.SetName(box, button + " " + header);
+        var box = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch };
         SetColumn(box, column);
         Children.Add(box);
         return box;

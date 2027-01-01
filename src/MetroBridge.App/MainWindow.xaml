@@ -14,17 +14,17 @@
                 <ImageIconSource ImageSource="ms-appx:///Assets/AppIcon.png" />
             </TitleBar.IconSource>
         </TitleBar>
-        <NavigationView x:Name="Navigation" Grid.Row="1" IsBackButtonVisible="Collapsed" IsPaneToggleButtonVisible="False" IsSettingsVisible="False" OpenPaneLength="220" SelectionChanged="OnNavigate">
+        <NavigationView x:Name="Navigation" Grid.Row="1" IsBackButtonVisible="Collapsed" IsPaneToggleButtonVisible="False" IsSettingsVisible="False" OpenPaneLength="250" SelectionChanged="OnNavigate">
             <NavigationView.MenuItems>
-                <NavigationViewItem Content="운전" Icon="{dev:FontIcon Glyph=&#xE7FC;}" Tag="Drive" />
+                <NavigationViewItem Content="{x:Bind Strings.Get('nav.drive'), Mode=OneWay}" Icon="{dev:FontIcon Glyph=&#xE7FC;}" Tag="Drive" />
                 <NavigationViewItemSeparator />
-                <NavigationViewItem Content="Hmmsim 차량 프로필" Icon="{dev:FontIcon Glyph=&#xE7C0;}" Tag="Profiles" />
-                <NavigationViewItem Content="JRETS 버튼" Icon="{dev:FontIcon Glyph=&#xE765;}" Tag="Jrets" />
-                <NavigationViewItem Content="컨트롤러 등록" Icon="{dev:FontIcon Glyph=&#xE9F5;}" Tag="Calibration" />
+                <NavigationViewItem Content="{x:Bind Strings.Get('nav.profiles'), Mode=OneWay}" Icon="{dev:FontIcon Glyph=&#xE7C0;}" Tag="Profiles" />
+                <NavigationViewItem Content="{x:Bind Strings.Get('nav.jrets'), Mode=OneWay}" Icon="{dev:FontIcon Glyph=&#xE765;}" Tag="Jrets" />
+                <NavigationViewItem Content="{x:Bind Strings.Get('nav.calibration'), Mode=OneWay}" Icon="{dev:FontIcon Glyph=&#xE9F5;}" Tag="Calibration" />
             </NavigationView.MenuItems>
             <NavigationView.FooterMenuItems>
-                <NavigationViewItem Content="진단" Icon="{dev:FontIcon Glyph=&#xE9D9;}" Tag="Diagnostics" />
-                <NavigationViewItem Content="설정" Icon="{dev:FontIcon Glyph=&#xE713;}" Tag="Settings" />
+                <NavigationViewItem Content="{x:Bind Strings.Get('nav.diagnostics'), Mode=OneWay}" Icon="{dev:FontIcon Glyph=&#xE9D9;}" Tag="Diagnostics" />
+                <NavigationViewItem Content="{x:Bind Strings.Get('nav.settings'), Mode=OneWay}" Icon="{dev:FontIcon Glyph=&#xE713;}" Tag="Settings" />
             </NavigationView.FooterMenuItems>
             <Frame x:Name="PageFrame" />
         </NavigationView>

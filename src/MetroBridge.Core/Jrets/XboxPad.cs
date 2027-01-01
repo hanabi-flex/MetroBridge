@@ -17,7 +17,7 @@ namespace MetroBridge.Jrets
         public XboxPad()
         {
             if (!HMContext.IsUsbipBackendAvailable)
-                throw new InvalidOperationException("USB/IP 호스트 드라이버가 필요합니다. SerialLoom에서 설치한 USB/IP 드라이버를 확인하세요.");
+                throw new InvalidOperationException(Strings.Current.Get("error.usbip"));
             context = new HMContext(HMBackend.Usbip);
             try
             {

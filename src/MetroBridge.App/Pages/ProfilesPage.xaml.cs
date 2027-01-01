@@ -34,10 +34,21 @@ public sealed partial class ProfilesPage : Page
             MappingRows.Children.Add(row);
         }
         loading = false;
+        Translate();
+        Strings.PropertyChanged += (sender, e) => Translate();
+        bridge.ProfileRenamed += FollowRename;
         bridge.SettingsChanged += Refresh;
         bridge.StatusUpdated += ShowBusy;
         Loaded += (sender, e) => { Refresh(); ShowBusy(); };
         App.Window.MayClose = MayDiscardAsync;
+    }
+
+    public Strings Strings => App.Strings;
+
+    private void Translate()
+    {
+        foreach (var box in power.Concat(brake)) AutomationProperties.SetName(box, Strings.Format("profiles.notch.label", ("name", box.Header)));
+        foreach (var row in rows.Values) row.Translate();
     }
 
     private Profile Find(string name) => bridge.Settings.Profiles.FirstOrDefault(x => x.Name == name);
@@ -45,7 +56,6 @@ public sealed partial class ProfilesPage : Page
     private NumberBox AddNotch(Panel panel, string name, double maximum)
     {
         var box = new NumberBox { Header = name, Minimum = 0, Maximum = maximum, Width = 74, MinWidth = 0, SmallChange = 1, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Hidden };
-        AutomationProperties.SetName(box, name + " 출력");
         box.ValueChanged += (sender, e) => MarkDirty();
         // ValueChanged waits until the focus leaves, which would keep the save button disabled while typing.
         box.Loaded += (sender, e) =>
@@ -72,6 +82,17 @@ public sealed partial class ProfilesPage : Page
     {
         if (!inputs.TryGetValue(box, out var input) || input.Text == box.Text) return box.Value;
         return double.TryParse(input.Text, out double typed) ? typed : double.NaN;
+    }
+
+    // Keeps the profile open, with its unsaved edits, when the language changes its name.
+    private void FollowRename(string old, string name)
+    {
+        if (current != old) return;
+        current = name;
+        bool wasLoading = loading;
+        loading = true;
+        if (NameBox.Text == old) NameBox.Text = name;
+        loading = wasLoading;
     }
 
     // Follows settings made elsewhere but never discards an unsaved edit.
@@ -110,9 +131,9 @@ public sealed partial class ProfilesPage : Page
     private Profile ReadProfile()
     {
         double[] powerValues = power.Select(ReadNotch).ToArray(), brakeValues = brake.Select(ReadNotch).ToArray();
-        if (powerValues.Concat(brakeValues).Any(double.IsNaN)) throw new InvalidOperationException("모든 노치의 출력값을 숫자로 입력하세요.");
-        if (powerValues.Any(x => x is < 0 or > 4) || brakeValues.Any(x => x is < 0 or > 9)) throw new InvalidOperationException("역행 출력은 0~4, 제동 출력은 0~9로 입력하세요.");
-        if (brakeValues.Any(x => x != Math.Truncate(x))) throw new InvalidOperationException("제동 출력은 정수로 입력하세요.");
+        if (powerValues.Concat(brakeValues).Any(double.IsNaN)) throw new InvalidOperationException(Strings.Get("profiles.error.number"));
+        if (powerValues.Any(x => x is < 0 or > 4) || brakeValues.Any(x => x is < 0 or > 9)) throw new InvalidOperationException(Strings.Get("profiles.error.range"));
+        if (brakeValues.Any(x => x != Math.Truncate(x))) throw new InvalidOperationException(Strings.Get("profiles.error.integer"));
         var profile = new Profile
         {
             Name = NameBox.Text.Trim(), Single = SingleSwitch.IsOn, Fractional = FractionalSwitch.IsOn,
@@ -120,7 +141,7 @@ public sealed partial class ProfilesPage : Page
             Mappings = rows.ToDictionary(x => x.Key, x => x.Value.Read())
         };
         profile.Validate();
-        if (bridge.Settings.Profiles.Any(x => x.Name == profile.Name && x.Name != current)) throw new InvalidOperationException("같은 이름의 프로필이 있습니다.");
+        if (bridge.Settings.Profiles.Any(x => x.Name == profile.Name && x.Name != current)) throw new InvalidOperationException(Strings.Get("profiles.error.duplicate"));
         return profile;
     }
 
@@ -134,7 +155,7 @@ public sealed partial class ProfilesPage : Page
     }
 
     private async System.Threading.Tasks.Task<bool> MayDiscardAsync() =>
-        !dirty || await App.Window.ConfirmAsync("저장하지 않은 변경", "이 프로필의 변경 내용을 버릴까요?", "버리기");
+        !dirty || await App.Window.ConfirmAsync(Strings.Get("profiles.discard.title"), Strings.Get("profiles.discard.body"), Strings.Get("profiles.discard.accept"));
 
     private async void OnProfileChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -148,8 +169,8 @@ public sealed partial class ProfilesPage : Page
     {
         if (!await MayDiscardAsync()) return;
         int number = 1;
-        while (Find("새 프로필 " + number) != null) number++;
-        var profile = new Profile { Name = "새 프로필 " + number };
+        while (Find(Strings.Format("profiles.create.name", ("number", number))) != null) number++;
+        var profile = new Profile { Name = Strings.Format("profiles.create.name", ("number", number)) };
         string previous = current;
         dirty = false;
         current = profile.Name;
@@ -161,7 +182,7 @@ public sealed partial class ProfilesPage : Page
     private async void OnDelete(object sender, RoutedEventArgs e)
     {
         string name = current;
-        if (!await App.Window.ConfirmAsync("프로필 삭제", "'" + name + "' 프로필을 삭제할까요?", "삭제")) return;
+        if (!await App.Window.ConfirmAsync(Strings.Get("profiles.delete.title"), Strings.Format("profiles.delete.body", ("name", name)), Strings.Get("profiles.delete"))) return;
         // Refresh moves on to another profile once this one is gone, and keeps the edits if it is not.
         bridge.Change(x =>
         {
@@ -182,7 +203,7 @@ public sealed partial class ProfilesPage : Page
             x.Profiles[x.Profiles.FindIndex(old => old.Name == previous)] = profile;
             if (x.ProfileName == previous) x.ProfileName = profile.Name;
         });
-        if (saved) App.Window.Notify("'" + profile.Name + "' 프로필을 저장했습니다.");
+        if (saved) App.Window.Notify(Strings.Format("profiles.saved", ("name", profile.Name)));
         else { current = Find(profile.Name) != null ? profile.Name : previous; SetDirty(true); }
     });
 
