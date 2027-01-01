@@ -64,6 +64,7 @@ internal static class SmokeTest
             window.AppWindow.Resize(size);
 
             bridge.Change(x => x.Port = "COM10");
+            CheckSettingsFiles(bridge);
             await Until(() => bridge.Status.View.NeedsPowerSync, "simulated input");
             await Task.Delay(300);
             bridge.Host.SynchronizeP0();
@@ -102,6 +103,20 @@ internal static class SmokeTest
         try { Directory.Delete(Temporary, true); }
         catch (IOException) { }
         Environment.Exit(Failure == null ? 0 : 1);
+    }
+
+    private static void CheckSettingsFiles(BridgeService bridge)
+    {
+        string exported = Path.Combine(Temporary, "exported.json"), other = Path.Combine(Temporary, "other.json"), saved = Path.Combine(Temporary, "settings.json");
+        bridge.Change(x => x.Interval = 90);
+        Require(bridge.Export(exported), "export");
+        new ButtonMapping { ["A"] = JretsAction.EbReset }.Save(other);
+        string before = File.ReadAllText(saved);
+        Require(!bridge.Import(other), "import of another file is refused");
+        Require(bridge.Settings.Interval == 90 && bridge.Settings.Port == "COM10" && File.ReadAllText(saved) == before, "settings kept after a refused import");
+        bridge.Change(x => x.Interval = 80);
+        Require(bridge.Import(exported), "import");
+        Require(bridge.Settings.Interval == 90 && File.ReadAllText(saved) == before, "imported settings");
     }
 
     private static void Require(bool condition, string description)

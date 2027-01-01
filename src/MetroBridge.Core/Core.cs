@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.IO;
+using System.Runtime.Serialization;
 using System.Runtime.Serialization.Json;
+using System.Text.Json;
 
 namespace MetroBridge
 {
@@ -228,14 +230,29 @@ namespace MetroBridge
 				throw new InvalidOperationException("설정 범위가 잘못되었습니다.");
 			foreach (var profile in Profiles) profile.Validate();
 		}
+		// Written by every version, unlike Target.
+		private static readonly string[] Required = {"Calibration","Profiles","ProfileName","Port","Interval"};
 		public static Settings Load(string path)
 		{
+			Settings value;
 			using (var stream = File.OpenRead(path))
 			{
-				var value = (Settings)new DataContractJsonSerializer(typeof(Settings)).ReadObject(stream);
-				value.Validate();
-				return value;
+				try
+				{
+					// The serializer fills in defaults for missing members, so any other JSON object would pass as new settings.
+					using (var document = JsonDocument.Parse(stream))
+						if (document.RootElement.ValueKind != JsonValueKind.Object ||
+							Required.Any(name => !document.RootElement.TryGetProperty(name, out _))) throw new SerializationException("Not a settings file");
+					stream.Position = 0;
+					value = (Settings)new DataContractJsonSerializer(typeof(Settings)).ReadObject(stream);
+				}
+				catch (Exception e) when (e is JsonException || e is SerializationException)
+				{
+					throw new InvalidOperationException("MetroBridge 설정 파일이 아니거나 손상된 파일입니다.", e);
+				}
 			}
+			value.Validate();
+			return value;
 		}
 		public void Save(string path)
 		{

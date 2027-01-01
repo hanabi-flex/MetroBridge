@@ -453,6 +453,31 @@ internal static class BridgeHostTests
             }
             finally { Directory.Delete(directory, true); }
         },
+        ["settings reject files that are not settings"] = () =>
+        {
+            string path = Path.Combine(Path.GetTempPath(), "metrobridge-test-" + Guid.NewGuid().ToString("N") + ".json");
+            try
+            {
+                new ButtonMapping { ["A"] = JretsAction.EbReset }.Save(path);
+                string buttons = File.ReadAllText(path);
+                new Settings { Port = "COM10" }.Save(path);
+                string settings = File.ReadAllText(path);
+                foreach (string content in new[]
+                {
+                    buttons, "", "{}", "null", "[]", "3", "text", "{\"Settings\":" + settings + "}", settings.Substring(0, settings.Length / 2),
+                    settings.Replace("\"Profiles\":", "\"Other\":"), settings.Replace("\"Interval\":100", "\"Interval\":\"fast\""), settings.Replace("\"Interval\":100", "\"Interval\":5")
+                })
+                {
+                    File.WriteAllText(path, content);
+                    try { Settings.Load(path); }
+                    catch (InvalidOperationException) { continue; }
+                    throw new Exception("accepted " + content.Substring(0, Math.Min(60, content.Length)));
+                }
+                File.WriteAllText(path, settings);
+                True(Settings.Load(path).Port == "COM10", "the unchanged file is accepted");
+            }
+            finally { File.Delete(path); }
+        },
         ["event log rotation"] = () =>
         {
             string directory = Path.Combine(Path.GetTempPath(), "metrobridge-test-" + Guid.NewGuid().ToString("N"));
