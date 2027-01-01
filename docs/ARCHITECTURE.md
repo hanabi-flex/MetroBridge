@@ -8,6 +8,8 @@
 | `src/MetroBridge.App` | WinUI 3 + DevWinUI 화면, 설정 저장, 이벤트 기록 (`MetroBridge.exe`) |
 | `tests/MetroBridge.Tests` | 자동 테스트와 진단 명령 |
 
+`build.ps1`이 게시한 `dist\MetroBridge`에는 `MetroBridge.exe`, `bin`, `licenses`만 있다. `MetroBridge.exe`가 `bin\MetroBridge.dll`을 같은 프로세스에서 실행하고, .NET과 Windows App SDK도 `bin`에서 불러온다. `MetroBridge.App.csproj`의 `ArrangePublishFolder`가 이렇게 나누며 SDK 내부 동작에 기대므로, .NET SDK나 Windows App SDK를 바꾸면 게시한 프로그램이 실행되는지 확인한다. 코드에서 `AppContext.BaseDirectory`는 `bin`이고 `Environment.ProcessPath`는 맨 위의 `MetroBridge.exe`다.
+
 `BridgeHost`의 작업 스레드 하나가 컨트롤러를 읽고, 선택한 게임의 `IGameLink`에 입력을 넘긴다.
 
 - `HmmsimLink`: `Engine`으로 시리얼 프레임을 만들어 COM 포트로 보낸다.

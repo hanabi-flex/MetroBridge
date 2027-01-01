@@ -212,12 +212,22 @@ namespace MetroBridge
 	{
 		public Calibration Calibration = new Calibration();
 		public List<Profile> Profiles = new List<Profile> {
-			new Profile(),
-			new Profile {Name="투핸들 소수점 (실기 검증 필요)",Fractional=true,Power=new decimal[]{0,1,1.8m,2.5m,3.3m,4}},
-			new Profile {Name="원핸들 정수",Single=true}
+			new Profile {Mappings=DefaultMappings()},
+			new Profile {Name="투핸들 소수점",Fractional=true,Power=new decimal[]{0,1,1.8m,2.5m,3.3m,4},Mappings=DefaultMappings()},
+			new Profile {Name="원핸들 정수",Single=true,Mappings=DefaultMappings()}
 		};
+		private static Dictionary<string,Mapping> DefaultMappings()
+		{
+			return new Dictionary<string,Mapping> {
+				{"A",new Mapping {Key="HLpS",Mode="Toggle"}},
+				{"B",new Mapping {Key="Klaxon",Mode="Hold"}},
+				{"C",new Mapping {Key="HLpDS",Mode="Toggle"}},
+				{"SELECT",new Mapping {Key="ADS",Active="DC",Inactive="AC",Mode="Toggle"}},
+				{"START",new Mapping {Key="ELBCOS",Active="Cut",Inactive="Normal",Mode="Toggle"}}
+			};
+		}
 		public GameTarget Target;
-		public string Device = "", Port = "", ProfileName = "투핸들 정수";
+		public string Device = "", Port = "", ProfileName = "투핸들 소수점";
 		public int Interval = 100, Filter = 50;
 		public bool AutoConnect, Reconnect, SendOnDisconnect;
 		public decimal DisconnectPower = 0;

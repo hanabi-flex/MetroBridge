@@ -73,7 +73,8 @@ internal static class BridgeHostTests
 
         public Rig(GameTarget target, Action<Settings> configure = null)
         {
-            var settings = new Settings { Target = target, Port = "COM-TEST" };
+            var plain = new Profile();
+            var settings = new Settings { Target = target, Port = "COM-TEST", Profiles = new List<Profile> { plain }, ProfileName = plain.Name };
             configure?.Invoke(settings);
             Host = new BridgeHost(settings,
                 () => Present == null ? new IController[0] : new IController[] { new FakeController(this, Present) },
@@ -383,7 +384,8 @@ internal static class BridgeHostTests
             Wait(() => rig.Host.Status.View.OutputPower == "P1", "P1");
             rig.Move("P2", "B7");
             Wait(() => rig.Host.Status.View.OutputPower == "P2" && rig.Host.Status.View.OutputBrake == "B6", "P2/B6");
-            True(rig.Commands.SequenceEqual(new[] { NotchCommand.PowerUp, NotchCommand.PowerUp, NotchCommand.BrakeDown }), "command order " + string.Join(",", rig.Commands));
+            // Either handle can settle first when both move at once.
+            True(rig.Commands[0] == NotchCommand.PowerUp && rig.Commands.Skip(1).OrderBy(x => x).SequenceEqual(new[] { NotchCommand.PowerUp, NotchCommand.BrakeDown }.OrderBy(x => x)), "commands " + string.Join(",", rig.Commands));
             rig.Move("P2", "B7", "A");
             Wait(() => { lock (rig.Sent) return (rig.Actions & JretsAction.EbReset) != 0; }, "EB reset pulse");
             rig.Move("P2", "B7", "B");
@@ -452,6 +454,19 @@ internal static class BridgeHostTests
                 True(ButtonMapping.Load(buttons)["C"] == JretsAction.AirHorn, "v0.2.0 buttons");
             }
             finally { Directory.Delete(directory, true); }
+        },
+        ["a new user starts with usable profiles and buttons"] = () =>
+        {
+            var settings = new Settings();
+            settings.Validate();
+            True(settings.Port == "" && settings.Device == "" && settings.Calibration.Samples.Count == 0, "nothing from another computer");
+            True(settings.Profiles.Single(x => x.Name == settings.ProfileName).Power[2] == 1.8m, "selected profile");
+            foreach (var profile in settings.Profiles)
+                True(string.Join(" ", Calibration.Buttons.Select(x => profile.Mappings[x].Key)) == "HLpS Klaxon HLpDS ADS ELBCOS", profile.Name);
+            settings.Profiles[0].Mappings["A"].Key = "";
+            True(settings.Profiles[1].Mappings["A"].Key == "HLpS" && new Settings().Profiles[0].Mappings["A"].Key == "HLpS", "profiles do not share mappings");
+            var buttons = ButtonMapping.Load(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), ButtonMapping.FileName));
+            True(string.Join(" ", Calibration.Buttons.Select(x => buttons[x])) == "EbReset CruiseControl AirHorn AtsConfirm AlarmContinuation", "JRETS buttons");
         },
         ["settings reject files that are not settings"] = () =>
         {

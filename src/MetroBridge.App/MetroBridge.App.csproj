@@ -20,12 +20,60 @@
   </PropertyGroup>
   <ItemGroup>
     <Content Include="Assets\**\*" CopyToOutputDirectory="PreserveNewest" />
-    <PackageReference Include="DevWinUI" Version="12.1.0" GeneratePathProperty="true" />
+    <PackageReference Include="DevWinUI" Version="12.1.0" />
     <PackageReference Include="Microsoft.Windows.CsWinRT" Version="2.3.1" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
     <ProjectReference Include="..\MetroBridge.Core\MetroBridge.Core.csproj" />
-    <None Include="$(PkgDevWinUI)\LICENSE" Link="licenses\DevWinUI-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" Visible="false" />
     <None Include="$(HidMaestroPath)LICENSE" Link="licenses\HIDMaestro-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" Visible="false" />
     <None Include="$(HidMaestroPath)THIRD-PARTY-NOTICES.txt" Link="licenses\HIDMaestro-THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" Visible="false" />
   </ItemGroup>
+
+  <!-- The published folder shows only MetroBridge.exe and the licences. Everything else goes into bin, from where the
+       executable loads it into its own process. This relies on internals of the .NET SDK and the Windows App SDK, so
+       each step fails the publish when its result is not as expected. A plain build keeps one flat folder. -->
+  <PropertyGroup>
+    <RuntimeFolder>bin\</RuntimeFolder>
+  </PropertyGroup>
+
+  <!-- The manifest must name the folder of MetroBridge.dll for the Windows App SDK files instead of the folder of the
+       executable. The SDK writes it that way only for single-file apps, so it is told so while it writes the manifest. -->
+  <Target Name="BeginManifestRedirect" BeforeTargets="CreateWinRTRegistration">
+    <PropertyGroup>
+      <ActualPublishSingleFile>$(PublishSingleFile)</ActualPublishSingleFile>
+      <PublishSingleFile>true</PublishSingleFile>
+    </PropertyGroup>
+  </Target>
+  <Target Name="EndManifestRedirect" AfterTargets="CreateWinRTRegistration">
+    <PropertyGroup>
+      <PublishSingleFile>$(ActualPublishSingleFile)</PublishSingleFile>
+    </PropertyGroup>
+  </Target>
+
+  <Target Name="ArrangePublishFolder" AfterTargets="ComputeFilesToPublish" DependsOnTargets="_GetAppHostPaths">
+    <PropertyGroup>
+      <RootAppHost>$(IntermediateOutputPath)publish\$(AssemblyName).exe</RootAppHost>
+    </PropertyGroup>
+    <ItemGroup>
+      <FlatAppHost Include="@(ResolvedFileToPublish)" Condition="'%(RelativePath)' == '$(AssemblyName).exe'" />
+      <ResolvedFileToPublish Remove="@(FlatAppHost)" />
+    </ItemGroup>
+    <Error Condition="!Exists('$(AppHostSourcePath)') or '@(FlatAppHost->Count())' != '1'" Text="The .NET SDK no longer provides the executable as ArrangePublishFolder expects." />
+    <MakeDir Directories="$(IntermediateOutputPath)publish" />
+    <CreateAppHost AppHostSourcePath="$(AppHostSourcePath)" AppHostDestinationPath="$(RootAppHost)" AppBinaryName="$(RuntimeFolder)$(AssemblyName).dll"
+                   IntermediateAssembly="@(IntermediateAssembly->'%(FullPath)')" WindowsGraphicalUserInterface="true"
+                   Retries="$(CopyRetryCount)" RetryDelayMilliseconds="$(CopyRetryDelayMilliseconds)" />
+    <Error Condition="!$([System.IO.File]::ReadAllText('$(RootAppHost)').Contains('%25MICROSOFT_WINDOWSAPPRUNTIME_BASE_DIRECTORY%25'))" Text="The manifest does not say where the Windows App SDK files are, so the app would not start. Check BeginManifestRedirect." />
+    <ItemGroup>
+      <ResolvedFileToPublish Condition="!$([System.String]::Copy('%(RelativePath)').StartsWith('licenses\'))">
+        <RelativePath>$(RuntimeFolder)%(RelativePath)</RelativePath>
+      </ResolvedFileToPublish>
+      <ResolvedFileToPublish Include="$(RootAppHost)" RelativePath="$(AssemblyName).exe" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+    <PropertyGroup>
+      <PublishFolderArranged>true</PublishFolderArranged>
+    </PropertyGroup>
+  </Target>
+  <Target Name="CheckPublishFolder" AfterTargets="Publish">
+    <Error Condition="'$(PublishFolderArranged)' != 'true'" Text="ArrangePublishFolder did not run. Check it against the .NET SDK." />
+  </Target>
 </Project>

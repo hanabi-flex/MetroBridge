@@ -63,6 +63,7 @@ internal static class SmokeTest
             foreach (string page in MainWindow.Pages.Keys) await ShowAsync(window, page, folder, "Narrow-" + page);
             window.AppWindow.Resize(size);
 
+            Require(bridge.Buttons["A"] == JretsAction.EbReset && bridge.Buttons["START"] == JretsAction.AlarmContinuation, "default JRETS buttons");
             bridge.Change(x => x.Port = "COM10");
             CheckSettingsFiles(bridge);
             await Until(() => bridge.Status.View.NeedsPowerSync, "simulated input");
@@ -73,7 +74,7 @@ internal static class SmokeTest
             Controller.Move("P1");
             await Until(() => bridge.Status.View.PowerIndex == 1, "P1");
             Controller.Move("P2", "B3", "A");
-            await Until(() => bridge.Status.View.LastFrame.Contains("PowerNotch=2,BrakeNotch=3"), "Hmmsim frame");
+            await Until(() => bridge.Status.View.LastFrame.Contains("HLpS=On,Klaxon=Off,HLpDS=Off,ADS=AC,ELBCOS=Normal,PowerNotch=1.8,BrakeNotch=3"), "Hmmsim frame");
             await ShowAsync(window, "Drive", folder, "Connected-Hmmsim");
             await ShowAsync(window, "Profiles", folder, "Connected-Profiles");
             bridge.Disconnect();

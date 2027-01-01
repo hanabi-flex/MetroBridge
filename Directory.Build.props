@@ -12,6 +12,9 @@
     <Platform Condition="'$(Platform)' == '' or '$(Platform)' == 'AnyCPU'">x64</Platform>
     <PlatformTarget>x64</PlatformTarget>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <!-- Keeps the folders of the build computer out of the release. Symbols would still name the NuGet folder. -->
+    <PathMap>$(MSBuildThisFileDirectory)=/_/</PathMap>
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
     <HidMaestroPath>$(MSBuildThisFileDirectory)dist\hidmaestro\</HidMaestroPath>
   </PropertyGroup>
 </Project>

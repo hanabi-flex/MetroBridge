@@ -49,7 +49,7 @@ public sealed class BridgeService
         };
         var settings = LoadOrKeepAside(settingsPath, Settings.Load) ?? new Settings();
         Host = (createHost ?? (loaded => new BridgeHost(loaded)))(settings);
-        Buttons = LoadOrKeepAside(buttonsPath, ButtonMapping.Load) ?? new ButtonMapping();
+        Buttons = LoadOrKeepAside(buttonsPath, ButtonMapping.Load) ?? ButtonMapping.CreateDefault();
         Host.SetButtons(Buttons);
     }
 

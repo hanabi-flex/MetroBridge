@@ -9,7 +9,7 @@ TAITO SLPH-00051 + ELECOM JC-PS101USV용 Windows x64 컨트롤러 브리지. 프
 ## 실행
 
 1. Windows 10 2004 이상의 x64 PC를 준비한다. .NET과 Windows App SDK는 프로그램 폴더에 들어 있어 따로 설치하지 않는다.
-2. 배포 ZIP을 풀고 `MetroBridge.exe`를 실행한다. 직접 빌드했다면 `dist\MetroBridge\MetroBridge.exe`를 실행한다. 실행 파일만 따로 옮기지 말고 폴더를 통째로 사용한다.
+2. 배포 ZIP을 풀고 `MetroBridge.exe`를 실행한다. 직접 빌드했다면 `dist\MetroBridge\MetroBridge.exe`를 실행한다. `bin` 폴더에는 실행에 필요한 구성 요소가 들어 있으므로 실행 파일만 따로 옮기지 말고 폴더를 통째로 사용한다.
 3. **운전** 화면에서 게임을 고른다. Hmmsim Metro는 [사용 설명서](docs/USER.md), JRETS는 [JRETS 211계 실험 모드](docs/JRETS-211.md)를 따른다.
 
 실제 SLPH-00051 + JC-PS101USV에서 HID 입력과 정규 노치, 버튼, USB 탈착을 확인했다. P0/P4는 동일 보고서로 매우 빠른 이동에서 오판할 수 있으며 실제 P0에 놓고 수동 동기화한다. SerialLoom 0.5.2 COM10↔COM11 및 311025 차량의 정차 상태에서 정수·소수점 역행 및 제동 연동을 실제 확인했다. 311070 차량에서 사용자 설정 버튼과 실제 저속 가속, 제동, 정차도 확인했다. 다른 차종 및 고속·장시간 운전은 미검증이다.
