@@ -8,7 +8,7 @@
 | `src/MetroBridge.App` | WinUI 3 + DevWinUI 화면, 설정 저장, 이벤트 기록 (`MetroBridge.exe`) |
 | `tests/MetroBridge.Tests` | 자동 테스트와 진단 명령 |
 
-`build.ps1`이 게시한 `dist\MetroBridge`에는 `MetroBridge.exe`, `bin`, `licenses`만 있다. `MetroBridge.exe`가 `bin\MetroBridge.dll`을 같은 프로세스에서 실행하고, .NET과 Windows App SDK도 `bin`에서 불러온다. `MetroBridge.App.csproj`의 `ArrangePublishFolder`가 이렇게 나누며 SDK 내부 동작에 기대므로, .NET SDK나 Windows App SDK를 바꾸면 게시한 프로그램이 실행되는지 확인한다. 코드에서 `AppContext.BaseDirectory`는 `bin`이고 `Environment.ProcessPath`는 맨 위의 `MetroBridge.exe`다.
+`build.ps1`이 게시한 `dist\MetroBridge`에는 `MetroBridge.exe`, `bin`, `lang`, `licenses`만 있다. `MetroBridge.exe`가 `bin\MetroBridge.dll`을 같은 프로세스에서 실행하고, .NET과 Windows App SDK도 `bin`에서 불러온다. `MetroBridge.App.csproj`의 `ArrangePublishFolder`가 이렇게 나누며 SDK 내부 동작에 기대므로, .NET SDK나 Windows App SDK를 바꾸면 게시한 프로그램이 실행되는지 확인한다. 코드에서 `AppContext.BaseDirectory`는 `bin`이고 `Environment.ProcessPath`는 맨 위의 `MetroBridge.exe`다.
 
 `BridgeHost`의 작업 스레드 하나가 컨트롤러를 읽고, 선택한 게임의 `IGameLink`에 입력을 넘긴다.
 
@@ -18,6 +18,27 @@
 한 번에 한 게임만 연결하며 연결된 동안에는 설정을 바꿀 수 없다. 장치, 시리얼 포트와 가상 컨트롤러는 생성자로 바꿔 넣을 수 있어 실물 없이 전체 흐름을 시험한다.
 
 JRETS의 가상 컨트롤러에는 관리자 권한이 필요하다. 프로그램은 일반 권한으로 시작하고 JRETS에 연결할 때만 관리자 권한으로 자신을 다시 시작한다.
+
+## 언어
+
+화면 문구는 `src/lang`의 `ko-KR.json`, `en-US.json`, `ja-JP.json`에 있다. `LanguageCatalog`가 프로그램의 `lang` 폴더와 `%LocalAppData%\MetroBridge\lang`을 차례로 읽고, 같은 언어가 있으면 뒤의 파일을 사용한다. 파일 형식과 규칙은 [번역 파일 만들기](guide/translate.md)에 있다.
+
+- 화면을 바꾸지 않고 언어를 바꿀 수 있도록 `Strings`가 바인딩에 변경을 알린다.
+- 문구가 없거나 중괄호 이름이 영어와 다르면 영어로 표시한다.
+- 설정은 기능의 이름이 아니라 키로 저장하므로 언어와 관계없이 같은 파일을 쓴다. 기본 프로필의 이름은 사용자가 바꾸지 않았을 때만 번역한다.
+
+## 업데이트 확인
+
+`Updates`는 시작할 때 `https://github.com/hanabi-flex/MetroBridge/releases/latest`가 이동하는 주소에서 버전을 읽는다. 이 주소는 초안과 시험판을 제외한 최신 정식 릴리즈를 가리킨다. GitHub API는 IP당 요청 제한에 걸릴 수 있어 사용하지 않는다. 태그는 `vX.Y.Z` 형식이어야 한다.
+
+## 배포 형식
+
+`build.ps1`은 포터블형 ZIP과 설치형 MSIX를 함께 만든다. 설치형은 `MetroBridge.App.csproj`를 `Msix=true`로 다시 빌드한 것이며 중간 파일은 `bin\msix`와 `obj\msix`에 따로 둔다.
+
+- `Package.appxmanifest`에서 파일과 레지스트리 가상화를 끄므로 두 형식이 `%LocalAppData%\MetroBridge`의 설정을 공유한다.
+- 게시자 이름은 서명 인증서의 주체와 같아야 한다. 공개한 뒤 바꾸면 다른 프로그램으로 취급되어 업데이트되지 않는다.
+- 릴리즈할 때 `Directory.Build.props`와 `Package.appxmanifest`의 버전을 함께 바꾼다. 다르면 `build.ps1`이 멈춘다.
+- 관리자 권한으로 다시 시작할 때 설치형은 `shell:AppsFolder` 주소로 실행한다.
 
 ## Hmmsim Metro 처리 흐름
 
@@ -33,11 +54,11 @@ JRETS의 가상 컨트롤러에는 관리자 권한이 필요하다. 프로그�
 
 ## 입력 등록
 
-P0/B0, 버튼 해제를 기준으로 21개 위치를 저장한다. 등록 과정에서 단독 조작의 비트 패턴을 기록하므로 변환기의 버튼 번호를 추측하지 않는다. 역행·제동은 마스크로 분리하며 버튼은 변화 마스크가 모두 충족되어야 활성화한다. 실측 원시 HID의 필드를 사용한다. 역행은 byte[1] bit 0 및 byte[3], 제동은 byte[1] 상위 4비트, 버튼은 byte[1] bit 1~3 및 byte[2] bit 0~1로 구분한다. 실측 프로필은 자동 적용되며 다시 등록할 수 있다.
+P0/B0, 버튼 해제를 기준으로 21개 위치를 저장한다. 등록 과정에서 단독 조작의 비트 패턴을 기록하므로 변환기의 버튼 번호를 추측하지 않는다. 역행·제동은 마스크로 분리하며 버튼은 변화 마스크가 모두 충족되어야 활성화한다. 실측 원시 HID의 필드를 사용한다. 역행은 byte[1] bit 0 및 byte[3], 제동은 byte[1] 상위 4비트, 버튼은 byte[1] bit 1\~3 및 byte[2] bit 0\~1로 구분한다. 실측 프로필은 자동 적용되며 다시 등록할 수 있다.
 
 ## 설정과 안전성
 
-Hmmsim 설정과 공통 설정은 사용자별 LocalAppData/MetroBridge/settings.json, JRETS 버튼은 같은 폴더의 jrets-buttons.json에 저장한다. 읽을 수 없는 파일은 `*.invalid.json`으로 복사한 뒤 기본값으로 시작한다. 파일 교체로 기존 설정을 보존하며 유효성 검사를 수행한다. 설정 화면에서 JSON 내보내기 및 가져오기를 지원한다.
+Hmmsim 설정과 연결 설정은 사용자별 LocalAppData/MetroBridge/settings.json, JRETS 버튼은 같은 폴더의 jrets-buttons.json, 언어와 업데이트 확인은 preferences.json에 저장한다. 앞의 두 파일은 읽을 수 없으면 `*.invalid.json`으로 복사한 뒤 기본값으로 시작하고, preferences.json은 복사하지 않고 기본값을 쓴다. preferences.json은 연결 중에도 바꿀 수 있고 내보내기에 포함하지 않는다. 테마는 DevWinUI가 Windows 앱 저장소(포터블형은 레지스트리)에 따로 저장한다. 파일 교체로 기존 설정을 보존하며 유효성 검사를 수행한다. 설정 화면에서 JSON 내보내기 및 가져오기를 지원한다.
 
 DSD 및 역전기는 처음에 미전송 상태이며 명시적 선택 또는 버튼 매핑으로 변경한다. 버튼에 해당 키가 할당된 경우 버튼 설정이 우선한다. 미등록 장치는 자동 연결하지 않는다. 연결 해제 시 지정 노치 전송은 선택 사항이며 연결이 이미 끊긴 경우 전송 실패 가능성이 있다. 통신 실패나 장치 연결 해제 시 송신 리소스를 정리하고, 재연결 선택 시 다시 시도한다.
 
@@ -56,4 +77,4 @@ DSD 및 역전기는 처음에 미전송 상태이며 명시적 선택 또는 �
 
 컨트롤러만 빠지면 변환기는 계속 보고서를 보내며 byte[4]가 00이 아니다. 작업 스레드는 이때 컨트롤러가 분리된 것으로 처리하고, 다시 연결되거나 장치를 새로 연 뒤 500ms 동안은 보고서를 해석하지 않는다. 분리되면 위치 이력을 버린다. Hmmsim에는 분리된 동안 비상제동 프레임을 보내고, JRETS에는 비상제동 명령을 한 번 보낸다. 이후 P0을 다시 동기화할 때까지 출력을 차단한다. 근거는 ../measurements/hid-reattach.md 참조.
 
-프로필 편집 화면은 물리 버튼별 기능의 한국어 표시명, 동작 및 프로토콜 허용값을 드롭다운으로 제공한다. 저장 데이터는 기존 Key, Mode, Active, Inactive 형식을 유지한다.
+프로필 편집 화면은 물리 버튼별 기능의 표시명, 동작 및 프로토콜 허용값을 드롭다운으로 제공한다. 저장 데이터는 기존 Key, Mode, Active, Inactive 형식을 유지한다.

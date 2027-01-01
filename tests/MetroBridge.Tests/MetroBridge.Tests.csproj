@@ -6,6 +6,7 @@
     <NoWarn>$(NoWarn);CA1416</NoWarn>
   </PropertyGroup>
   <ItemGroup>
+    <None Include="..\..\src\lang\*.json" LinkBase="lang" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="..\..\src\MetroBridge.Core\MetroBridge.Core.csproj" />
     <Reference Include="HIDMaestro.Core">
       <HintPath>$(HidMaestroPath)HIDMaestro.Core.dll</HintPath>

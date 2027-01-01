@@ -7,52 +7,60 @@
     NavigationCacheMode="Required">
     <ScrollViewer>
         <StackPanel Style="{StaticResource PageContent}">
-            <TextBlock Style="{StaticResource PageTitle}" Text="설정" />
-            <InfoBar x:Name="BusyInfo" IsClosable="False" Message="연결을 해제하면 연결 설정을 수정할 수 있습니다." Severity="Informational" />
-            <dev:SimpleSettingsGroup x:Name="ConnectionGroup" Header="연결">
-                <dev:SettingsCard Description="마지막으로 선택한 게임에 연결합니다. JRETS는 관리자 권한으로 실행했을 때만 자동으로 연결합니다." Header="시작할 때 자동 연결" HeaderIcon="{dev:FontIcon Glyph=&#xE768;}">
-                    <ToggleSwitch x:Name="AutoSwitch" AutomationProperties.Name="시작할 때 자동 연결" Toggled="OnChanged" />
+            <TextBlock Style="{StaticResource PageTitle}" Text="{x:Bind Strings.Get('nav.settings'), Mode=OneWay}" />
+            <InfoBar x:Name="BusyInfo" IsClosable="False" Message="{x:Bind Strings.Get('settings.busy'), Mode=OneWay}" Severity="Informational" />
+            <dev:SimpleSettingsGroup x:Name="ConnectionGroup" Header="{x:Bind Strings.Get('settings.connection.header'), Mode=OneWay}">
+                <dev:SettingsCard Description="{x:Bind Strings.Get('settings.auto.desc'), Mode=OneWay}" Header="{x:Bind Strings.Get('settings.auto.title'), Mode=OneWay}" HeaderIcon="{dev:FontIcon Glyph=&#xE768;}">
+                    <ToggleSwitch x:Name="AutoSwitch" AutomationProperties.Name="{x:Bind Strings.Get('settings.auto.title'), Mode=OneWay}" OffContent="{x:Bind Strings.Get('common.toggle.off'), Mode=OneWay}" OnContent="{x:Bind Strings.Get('common.toggle.on'), Mode=OneWay}" Toggled="OnChanged" />
                 </dev:SettingsCard>
-                <dev:SettingsCard Description="Hmmsim Metro의 입력이나 포트가 끊기면 다시 연결합니다." Header="오류 시 재연결" HeaderIcon="{dev:FontIcon Glyph=&#xE72C;}">
-                    <ToggleSwitch x:Name="ReconnectSwitch" AutomationProperties.Name="오류 시 재연결" Toggled="OnChanged" />
+                <dev:SettingsCard Description="{x:Bind Strings.Get('settings.reconnect.desc'), Mode=OneWay}" Header="{x:Bind Strings.Get('settings.reconnect.title'), Mode=OneWay}" HeaderIcon="{dev:FontIcon Glyph=&#xE72C;}">
+                    <ToggleSwitch x:Name="ReconnectSwitch" AutomationProperties.Name="{x:Bind Strings.Get('settings.reconnect.title'), Mode=OneWay}" OffContent="{x:Bind Strings.Get('common.toggle.off'), Mode=OneWay}" OnContent="{x:Bind Strings.Get('common.toggle.on'), Mode=OneWay}" Toggled="OnChanged" />
                 </dev:SettingsCard>
-                <dev:SettingsCard Description="Hmmsim Metro에 노치를 보내는 간격 (50~100ms)" Header="통신 주기" HeaderIcon="{dev:FontIcon Glyph=&#xE916;}">
-                    <NumberBox x:Name="IntervalBox" Width="140" AutomationProperties.Name="통신 주기 밀리초" Maximum="100" Minimum="50" SmallChange="10" SpinButtonPlacementMode="Inline" ValueChanged="OnNumberChanged" />
+                <dev:SettingsCard Description="{x:Bind Strings.Get('settings.interval.desc'), Mode=OneWay}" Header="{x:Bind Strings.Get('settings.interval.title'), Mode=OneWay}" HeaderIcon="{dev:FontIcon Glyph=&#xE916;}">
+                    <NumberBox x:Name="IntervalBox" Width="140" AutomationProperties.Name="{x:Bind Strings.Get('settings.interval.label'), Mode=OneWay}" Maximum="100" Minimum="50" SmallChange="10" SpinButtonPlacementMode="Inline" ValueChanged="OnNumberChanged" />
                 </dev:SettingsCard>
-                <dev:SettingsCard Description="입력이 이 시간 동안 같을 때 노치를 확정합니다 (0~1000ms, Hmmsim Metro)." Header="안정화 시간" HeaderIcon="{dev:FontIcon Glyph=&#xE916;}">
-                    <NumberBox x:Name="FilterBox" Width="140" AutomationProperties.Name="안정화 시간 밀리초" Maximum="1000" Minimum="0" SmallChange="10" SpinButtonPlacementMode="Inline" ValueChanged="OnNumberChanged" />
+                <dev:SettingsCard Description="{x:Bind Strings.Get('settings.filter.desc'), Mode=OneWay}" Header="{x:Bind Strings.Get('settings.filter.title'), Mode=OneWay}" HeaderIcon="{dev:FontIcon Glyph=&#xE916;}">
+                    <NumberBox x:Name="FilterBox" Width="140" AutomationProperties.Name="{x:Bind Strings.Get('settings.filter.label'), Mode=OneWay}" Maximum="1000" Minimum="0" SmallChange="10" SpinButtonPlacementMode="Inline" ValueChanged="OnNumberChanged" />
                 </dev:SettingsCard>
-                <dev:SettingsExpander Description="Hmmsim Metro 연결을 끝낼 때 마지막으로 보낼 노치" Header="연결 해제 시 노치 보내기" HeaderIcon="{dev:FontIcon Glyph=&#xE724;}" IsExpanded="True">
-                    <ToggleSwitch x:Name="LossSwitch" AutomationProperties.Name="연결 해제 시 노치 보내기" Toggled="OnChanged" />
+                <dev:SettingsExpander Description="{x:Bind Strings.Get('settings.loss.desc'), Mode=OneWay}" Header="{x:Bind Strings.Get('settings.loss.title'), Mode=OneWay}" HeaderIcon="{dev:FontIcon Glyph=&#xE724;}" IsExpanded="True">
+                    <ToggleSwitch x:Name="LossSwitch" AutomationProperties.Name="{x:Bind Strings.Get('settings.loss.title'), Mode=OneWay}" OffContent="{x:Bind Strings.Get('common.toggle.off'), Mode=OneWay}" OnContent="{x:Bind Strings.Get('common.toggle.on'), Mode=OneWay}" Toggled="OnChanged" />
                     <dev:SettingsExpander.Items>
-                        <dev:SettingsCard Header="역행 (0~4)">
-                            <NumberBox x:Name="LossPowerBox" Width="140" AutomationProperties.Name="연결 해제 시 역행" Maximum="4" Minimum="0" SmallChange="0.1" SpinButtonPlacementMode="Inline" ValueChanged="OnNumberChanged" />
+                        <dev:SettingsCard Header="{x:Bind Strings.Get('settings.loss.power'), Mode=OneWay}">
+                            <NumberBox x:Name="LossPowerBox" Width="140" AutomationProperties.Name="{x:Bind Strings.Get('settings.loss.power.label'), Mode=OneWay}" Maximum="4" Minimum="0" SmallChange="0.1" SpinButtonPlacementMode="Inline" ValueChanged="OnNumberChanged" />
                         </dev:SettingsCard>
-                        <dev:SettingsCard Header="제동 (0~9)">
-                            <NumberBox x:Name="LossBrakeBox" Width="140" AutomationProperties.Name="연결 해제 시 제동" Maximum="9" Minimum="0" SmallChange="1" SpinButtonPlacementMode="Inline" ValueChanged="OnNumberChanged" />
+                        <dev:SettingsCard Header="{x:Bind Strings.Get('settings.loss.brake'), Mode=OneWay}">
+                            <NumberBox x:Name="LossBrakeBox" Width="140" AutomationProperties.Name="{x:Bind Strings.Get('settings.loss.brake.label'), Mode=OneWay}" Maximum="9" Minimum="0" SmallChange="1" SpinButtonPlacementMode="Inline" ValueChanged="OnNumberChanged" />
                         </dev:SettingsCard>
                     </dev:SettingsExpander.Items>
                 </dev:SettingsExpander>
             </dev:SimpleSettingsGroup>
-            <dev:SimpleSettingsGroup Header="화면">
-                <dev:SettingsCard Header="테마" HeaderIcon="{dev:FontIcon Glyph=&#xE793;}">
-                    <ComboBox Width="140" dev:ThemeServiceAttach.ThemeService="{x:Bind app:App.Theme}" AutomationProperties.Name="테마">
-                        <ComboBoxItem Content="Windows 설정" Tag="Default" />
-                        <ComboBoxItem Content="밝게" Tag="Light" />
-                        <ComboBoxItem Content="어둡게" Tag="Dark" />
+            <dev:SimpleSettingsGroup Header="{x:Bind Strings.Get('settings.display.header'), Mode=OneWay}">
+                <dev:SettingsCard Header="{x:Bind Strings.Get('settings.theme.title'), Mode=OneWay}" HeaderIcon="{dev:FontIcon Glyph=&#xE793;}">
+                    <ComboBox x:Name="ThemeBox" Width="180" dev:ThemeServiceAttach.ThemeService="{x:Bind app:App.Theme}" AutomationProperties.Name="{x:Bind Strings.Get('settings.theme.title'), Mode=OneWay}">
+                        <ComboBoxItem Content="{x:Bind Strings.Get('settings.theme.system'), Mode=OneWay}" Tag="Default" />
+                        <ComboBoxItem Content="{x:Bind Strings.Get('settings.theme.light'), Mode=OneWay}" Tag="Light" />
+                        <ComboBoxItem Content="{x:Bind Strings.Get('settings.theme.dark'), Mode=OneWay}" Tag="Dark" />
                     </ComboBox>
                 </dev:SettingsCard>
+                <dev:SettingsCard Header="{x:Bind Strings.Get('settings.language.title'), Mode=OneWay}" HeaderIcon="{dev:FontIcon Glyph=&#xF2B7;}">
+                    <ComboBox x:Name="LanguageBox" Width="180" AutomationProperties.Name="{x:Bind Strings.Get('settings.language.title'), Mode=OneWay}" SelectionChanged="OnLanguageChanged" />
+                </dev:SettingsCard>
             </dev:SimpleSettingsGroup>
-            <dev:SimpleSettingsGroup Header="설정 파일">
-                <dev:SettingsCard Description="컨트롤러 등록, 차량 프로필과 연결 설정입니다. JRETS 버튼은 포함하지 않습니다." Header="내보내기와 가져오기" HeaderIcon="{dev:FontIcon Glyph=&#xE8B7;}">
+            <dev:SimpleSettingsGroup Header="{x:Bind Strings.Get('settings.file.header'), Mode=OneWay}">
+                <dev:SettingsCard Description="{x:Bind Strings.Get('settings.file.desc'), Mode=OneWay}" Header="{x:Bind Strings.Get('settings.file.title'), Mode=OneWay}" HeaderIcon="{dev:FontIcon Glyph=&#xE8B7;}">
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button Click="OnExport" Content="내보내기" />
-                        <Button x:Name="ImportButton" Click="OnImport" Content="가져오기" />
+                        <Button Click="OnExport" Content="{x:Bind Strings.Get('settings.file.export'), Mode=OneWay}" />
+                        <Button x:Name="ImportButton" Click="OnImport" Content="{x:Bind Strings.Get('settings.file.import'), Mode=OneWay}" />
                     </StackPanel>
                 </dev:SettingsCard>
             </dev:SimpleSettingsGroup>
-            <dev:SimpleSettingsGroup Header="정보">
-                <dev:SettingsCard x:Name="AboutCard" Description="SLPH-00051 + JC-PS101USV용 Hmmsim Metro · JRETS 컨트롤러 브리지" />
+            <dev:SimpleSettingsGroup Header="{x:Bind Strings.Get('settings.about.header'), Mode=OneWay}">
+                <dev:SettingsCard x:Name="AboutCard" Description="{x:Bind Strings.Get('settings.about.desc'), Mode=OneWay}" HeaderIcon="{dev:FontIcon Glyph=&#xE946;}">
+                    <HyperlinkButton x:Name="RepositoryLink" Content="{x:Bind Strings.Get('settings.about.github'), Mode=OneWay}" />
+                </dev:SettingsCard>
+                <dev:SettingsCard Description="{x:Bind Strings.Get('settings.update.desc'), Mode=OneWay}" Header="{x:Bind Strings.Get('settings.update.title'), Mode=OneWay}" HeaderIcon="{dev:FontIcon Glyph=&#xE895;}">
+                    <ToggleSwitch x:Name="UpdateSwitch" AutomationProperties.Name="{x:Bind Strings.Get('settings.update.title'), Mode=OneWay}" OffContent="{x:Bind Strings.Get('common.toggle.off'), Mode=OneWay}" OnContent="{x:Bind Strings.Get('common.toggle.on'), Mode=OneWay}" Toggled="OnUpdateChanged" />
+                </dev:SettingsCard>
             </dev:SimpleSettingsGroup>
         </StackPanel>
     </ScrollViewer>

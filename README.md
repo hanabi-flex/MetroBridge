@@ -1,46 +1,74 @@
-# Hmmsim Metro 컨트롤러 브리지
+# MetroBridge
 
-TAITO SLPH-00051 + ELECOM JC-PS101USV용 Windows x64 컨트롤러 브리지. 프로그램 하나에서 Hmmsim Metro의 Arduino 인터페이스와 JR EAST Train Simulator(JRETS) 211계를 골라 연결한다. 화면은 WinUI 3와 [DevWinUI](https://github.com/ghost1372/DevWinUI)로 만들었다.
+**한국어** | [English](README.en.md) | [日本語](README.ja.md)
 
-## 다운로드
+PlayStation용 전차 컨트롤러 TAITO SLPH-00051로 Hmmsim Metro와 JR EAST Train Simulator(JRETS)를 운전할 수 있게 해 주는 Windows 프로그램입니다. 컨트롤러의 역행·제동 핸들과 버튼을 읽어 게임이 받는 신호로 바꿉니다.
 
-[GitHub Releases](https://github.com/hanabi-flex/hmmsim-controller-bridge/releases/latest)에서 Windows x64 배포 ZIP을 내려받을 수 있습니다.
+![운전 화면](docs/images/ko/drive.png)
 
-## 실행
+그림은 가상 컨트롤러로 찍은 예시입니다.
 
-1. Windows 10 2004 이상의 x64 PC를 준비한다. .NET과 Windows App SDK는 프로그램 폴더에 들어 있어 따로 설치하지 않는다.
-2. 배포 ZIP을 풀고 `MetroBridge.exe`를 실행한다. 직접 빌드했다면 `dist\MetroBridge\MetroBridge.exe`를 실행한다. `bin` 폴더에는 실행에 필요한 구성 요소가 들어 있으므로 실행 파일만 따로 옮기지 말고 폴더를 통째로 사용한다.
-3. **운전** 화면에서 게임을 고른다. Hmmsim Metro는 [사용 설명서](docs/USER.md), JRETS는 [JRETS 211계 실험 모드](docs/JRETS-211.md)를 따른다.
+## 주요 기능
 
-실제 SLPH-00051 + JC-PS101USV에서 HID 입력과 정규 노치, 버튼, USB 탈착을 확인했다. P0/P4는 동일 보고서로 매우 빠른 이동에서 오판할 수 있으며 실제 P0에 놓고 수동 동기화한다. SerialLoom 0.5.2 COM10↔COM11 및 311025 차량의 정차 상태에서 정수·소수점 역행 및 제동 연동을 실제 확인했다. 311070 차량에서 사용자 설정 버튼과 실제 저속 가속, 제동, 정차도 확인했다. 다른 차종 및 고속·장시간 운전은 미검증이다.
+- **두 게임 지원**: 프로그램 하나에서 Hmmsim Metro와 JRETS 211계(실험 기능)를 골라 연결합니다.
+- **핸들 위치 그대로**: 역행 P0\~P5와 제동 B0\~B8, EB를 게임 노치에 맞추고, 지금 어떤 값을 보내는지 화면에 보여 줍니다.
+- **차량별 프로필**: 차량마다 노치 값과 다섯 버튼의 기능을 바꿀 수 있습니다. 소수점 노치도 보낼 수 있습니다.
+- **분리 시 비상제동**: 운전 중 컨트롤러가 빠지면 비상제동을 보내고, 다시 동기화할 때까지 역행을 보내지 않습니다.
+- **한국어, 영어, 일본어**: [번역 파일](docs/guide/translate.md)을 추가하면 다른 언어로도 표시할 수 있습니다.
+- **업데이트 알림**: 새 정식 릴리즈가 있으면 시작할 때 알려 줍니다.
 
-위 결과는 v0.2.0 이하의 프로그램으로 얻었다. 통합 프로그램(v0.3.0)도 실제 컨트롤러로 Hmmsim Metro와 JRETS 211계에 연결해 정상 동작을 확인했다. 시험 범위는 [시험 결과](docs/TESTS.md#v030-통합-프로그램-실기-시험)에 적었다.
+## 지원 환경
 
-## 빌드 및 검사
+| 구분 | 필요한 것 |
+| --- | --- |
+| PC | Windows 10 2004 이상 또는 Windows 11, x64 |
+| 컨트롤러 | TAITO SLPH-00051 + ELECOM JC-PS101USV USB 변환기 |
+| Hmmsim Metro | 가상 COM 포트 쌍([SerialLoom](https://www.serialloom.com/download/) 등) |
+| JRETS 211계 (실험 기능) | USB/IP 드라이버(SerialLoom에 포함), Steam Input, 관리자 권한 |
 
-.NET 10 SDK를 설치하고 Windows PowerShell에서 `.\build.ps1`을 실행한다. 처음에는 NuGet 패키지와 HIDMaestro v2.4.2를 내려받으므로 인터넷 연결이 필요하다. 빌드 후 자동 테스트와 GUI 시험까지 실행한다.
+실제 컨트롤러로 두 게임을 확인했지만 시험한 차량은 많지 않습니다. 다른 차량과 고속·장시간 운전은 확인하지 않았습니다. 시험한 범위는 [시험 결과](docs/TESTS.md)에 있습니다.
 
-- `dist\MetroBridge`: 프로그램
-- `dist\tools`: 자동 테스트와 진단 명령 (.NET 10 Runtime 필요)
+## 다운로드와 사용 안내
 
-## 문서
+[GitHub Releases](https://github.com/hanabi-flex/MetroBridge/releases/latest)에서 받을 수 있습니다.
 
+| 종류 | 설명 |
+| --- | --- |
+| 포터블형 (`.zip`) | 압축을 풀고 `MetroBridge.exe`를 실행합니다. |
+| 설치형 (`.msix`) | 시작 메뉴에 등록됩니다. v0.4.0부터 제공합니다. |
+
+- [사용 안내](docs/guide/usage.md): 설치, 게임 연결, 문제 해결
+- [번역 파일 만들기](docs/guide/translate.md)
+- [변경 기록](CHANGELOG.md)
+- [알려진 제한](docs/LIMITATIONS.md)
+
+버그 신고와 기능 제안은 [GitHub 이슈](https://github.com/hanabi-flex/MetroBridge/issues)에 남겨 주세요.
+
+## 빌드
+
+[.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)를 설치하고 Windows PowerShell에서 실행합니다. Visual Studio는 필요하지 않습니다. 처음에는 NuGet 패키지와 HIDMaestro를 내려받으므로 인터넷 연결이 필요합니다.
+
+```powershell
+.\build.ps1
+```
+
+자동 테스트와 화면 시험까지 마치면 `dist`에 다음 파일이 만들어집니다.
+
+- `MetroBridge`: 바로 실행할 수 있는 프로그램 폴더
+- `MetroBridge-v버전-win-x64.zip`: 포터블형
+- `MetroBridge-v버전-win-x64.msix`: 설치형. 서명하려면 `-CertificateThumbprint`와 `-TimestampUrl`을 지정합니다. 자체 서명 인증서라면 사용자가 등록할 `MetroBridge.cer`도 만들어집니다. 서명하지 않은 파일은 Windows에 설치되지 않습니다.
+- `tools`: 자동 테스트와 [진단 명령](docs/TESTS.md#진단-명령)
+
+## 개발 문서
+
+- [요구사항 및 아키텍처](docs/ARCHITECTURE.md)
+- [Hmmsim Metro 프로토콜](docs/PROTOCOL.md)
 - [JRETS 211계 실험 모드](docs/JRETS-211.md)
-- [아키텍처 및 요구사항](docs/ARCHITECTURE.md)
-- [프로토콜](docs/PROTOCOL.md)
-- [가상 COM 및 사용자 설명서](docs/USER.md)
-- [시험 절차와 결과](docs/TESTS.md)
-- [의존성 및 알려진 제한](docs/LIMITATIONS.md)
-
-소스 코드는 `src`, 테스트 코드는 `tests`, 빌드 결과는 `dist`에 있다.
-
-- [HID 실제 컨트롤러 검사 결과](measurements/hid-live-results.md)
-
-- [SerialLoom 및 Hmmsim Metro 실제 연동 결과](measurements/hmmsim-serial-integration-results.md)
-
-- [사용자 버튼 매핑 및 실제 주행 검증](measurements/hmmsim-button-driving-results.md)
+- [SerialLoom과 HidHide를 대신할 방법 조사](docs/DRIVERS.md)
+- [시험 절차와 결과](docs/TESTS.md), [실측 기록](measurements/README.md)
 
 ## 라이선스
 
-[MIT](LICENSE). 변경 기록은 [CHANGELOG.md](CHANGELOG.md)를 참고하세요.
+[MIT](LICENSE). 함께 배포하는 구성 요소의 라이선스는 프로그램 폴더의 `licenses`에 있습니다.
 
+MetroBridge는 개인이 만든 비공식 프로그램이며 게임 개발사, TAITO, ELECOM과 관련이 없습니다.

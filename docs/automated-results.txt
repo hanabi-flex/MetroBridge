@@ -24,6 +24,12 @@ PASS HID lost controller forgets the handles and buttons
 PASS HID reconnect requires new synchronization
 PASS JRETS 35 button assignments, pulses, chord and settings
 PASS JRETS physical decoding and 600 notch targets
+PASS language files have the same texts and placeholders
+PASS language choice, fallback and added files
+PASS profile names follow the language
+PASS JRETS functions held together are all named
+PASS preferences are saved and survive a damaged file
+PASS update check compares stable releases
 PASS host Hmmsim frames, manual frame and disconnect notch
 PASS host Hmmsim input loss without reconnect
 PASS host Hmmsim reconnect blocks frames until P0 is synchronized
@@ -44,4 +50,4 @@ PASS settings from v0.2.0 load with both games' data
 PASS a new user starts with usable profiles and buttons
 PASS settings reject files that are not settings
 PASS event log rotation
-PASS=46 FAIL=0
+PASS=52 FAIL=0

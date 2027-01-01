@@ -3,53 +3,76 @@
     <OutputType>WinExe</OutputType>
     <AssemblyName>MetroBridge</AssemblyName>
     <RootNamespace>MetroBridge.App</RootNamespace>
-    <AssemblyTitle>MetroBridge 컨트롤러 브리지</AssemblyTitle>
+    <AssemblyTitle>MetroBridge controller bridge</AssemblyTitle>
     <Description>SLPH-00051 controller bridge for Hmmsim Metro and JR EAST Train Simulator</Description>
     <UseWinUI>true</UseWinUI>
-    <WindowsPackageType>None</WindowsPackageType>
+    <!-- build.ps1 builds the portable folder first and then the installer with Msix=true. -->
+    <WindowsPackageType Condition="'$(Msix)' != 'true'">None</WindowsPackageType>
+    <WindowsPackageType Condition="'$(Msix)' == 'true'">MSIX</WindowsPackageType>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
     <!-- Users only unzip the release: carry both .NET and the Windows App SDK. -->
     <SelfContained>true</SelfContained>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
-    <SatelliteResourceLanguages>ko;en-US</SatelliteResourceLanguages>
+    <SatelliteResourceLanguages>ko;en-US;ja</SatelliteResourceLanguages>
     <!-- CsWinRT is referenced for the runtime version DevWinUI needs, not to generate projections. -->
     <CsWinRTGenerateProjection>false</CsWinRTGenerateProjection>
     <EnableMsixTooling>true</EnableMsixTooling>
-    <DefaultLanguage>ko-KR</DefaultLanguage>
+    <DefaultLanguage>en-US</DefaultLanguage>
+  </PropertyGroup>
+  <!-- The two editions need different application manifests, so they do not share their intermediate files. -->
+  <PropertyGroup Condition="'$(Msix)' == 'true'">
+    <OutputPath>bin\msix\$(Configuration)\</OutputPath>
+    <IntermediateOutputPath>obj\msix\$(Configuration)\</IntermediateOutputPath>
+    <GenerateAppxPackageOnBuild>true</GenerateAppxPackageOnBuild>
+    <AppxBundle>Never</AppxBundle>
+    <AppxPackageDir>$(MSBuildThisFileDirectory)..\..\dist\msix\</AppxPackageDir>
+    <AppxSymbolPackageEnabled>false</AppxSymbolPackageEnabled>
+    <!-- build.ps1 signs the finished package. -->
+    <AppxPackageSigningEnabled>false</AppxPackageSigningEnabled>
   </PropertyGroup>
   <ItemGroup>
-    <Content Include="Assets\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\*" CopyToOutputDirectory="PreserveNewest" />
     <PackageReference Include="DevWinUI" Version="12.1.0" />
     <PackageReference Include="Microsoft.Windows.CsWinRT" Version="2.3.1" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
     <ProjectReference Include="..\MetroBridge.Core\MetroBridge.Core.csproj" />
-    <None Include="$(HidMaestroPath)LICENSE" Link="licenses\HIDMaestro-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" Visible="false" />
-    <None Include="$(HidMaestroPath)THIRD-PARTY-NOTICES.txt" Link="licenses\HIDMaestro-THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <None Include="..\..\LICENSE" Link="licenses\MetroBridge-LICENSE.txt" Condition="'$(Msix)' != 'true'" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <None Include="..\lang\*.json" LinkBase="lang" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(HidMaestroPath)LICENSE" Link="licenses\HIDMaestro-LICENSE.txt" Condition="'$(Msix)' != 'true'" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <None Include="$(HidMaestroPath)THIRD-PARTY-NOTICES.txt" Link="licenses\HIDMaestro-THIRD-PARTY-NOTICES.txt" Condition="'$(Msix)' != 'true'" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(Msix)' == 'true'">
+    <Content Include="Assets\Package\*" />
+    <!-- The licences that build.ps1 collected for the portable edition. They already contain those of MetroBridge and HIDMaestro. -->
+    <None Include="..\..\dist\MetroBridge\licenses\*" LinkBase="licenses" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(Msix)' != 'true'">
+    <PRIResource Remove="Strings\**" />
   </ItemGroup>
 
-  <!-- The published folder shows only MetroBridge.exe and the licences. Everything else goes into bin, from where the
+  <!-- The published folder shows only MetroBridge.exe, the languages and the licences. Everything else goes into bin, from where the
        executable loads it into its own process. This relies on internals of the .NET SDK and the Windows App SDK, so
-       each step fails the publish when its result is not as expected. A plain build keeps one flat folder. -->
+       each step fails the publish when its result is not as expected. A plain build and the installer keep one flat folder. -->
   <PropertyGroup>
     <RuntimeFolder>bin\</RuntimeFolder>
   </PropertyGroup>
 
   <!-- The manifest must name the folder of MetroBridge.dll for the Windows App SDK files instead of the folder of the
        executable. The SDK writes it that way only for single-file apps, so it is told so while it writes the manifest. -->
-  <Target Name="BeginManifestRedirect" BeforeTargets="CreateWinRTRegistration">
+  <Target Name="BeginManifestRedirect" Condition="'$(Msix)' != 'true'" BeforeTargets="CreateWinRTRegistration">
     <PropertyGroup>
       <ActualPublishSingleFile>$(PublishSingleFile)</ActualPublishSingleFile>
       <PublishSingleFile>true</PublishSingleFile>
     </PropertyGroup>
   </Target>
-  <Target Name="EndManifestRedirect" AfterTargets="CreateWinRTRegistration">
+  <Target Name="EndManifestRedirect" Condition="'$(Msix)' != 'true'" AfterTargets="CreateWinRTRegistration">
     <PropertyGroup>
       <PublishSingleFile>$(ActualPublishSingleFile)</PublishSingleFile>
     </PropertyGroup>
   </Target>
 
-  <Target Name="ArrangePublishFolder" AfterTargets="ComputeFilesToPublish" DependsOnTargets="_GetAppHostPaths">
+  <Target Name="ArrangePublishFolder" Condition="'$(Msix)' != 'true'" AfterTargets="ComputeFilesToPublish" DependsOnTargets="_GetAppHostPaths">
     <PropertyGroup>
       <RootAppHost>$(IntermediateOutputPath)publish\$(AssemblyName).exe</RootAppHost>
     </PropertyGroup>
@@ -64,7 +87,7 @@
                    Retries="$(CopyRetryCount)" RetryDelayMilliseconds="$(CopyRetryDelayMilliseconds)" />
     <Error Condition="!$([System.IO.File]::ReadAllText('$(RootAppHost)').Contains('%25MICROSOFT_WINDOWSAPPRUNTIME_BASE_DIRECTORY%25'))" Text="The manifest does not say where the Windows App SDK files are, so the app would not start. Check BeginManifestRedirect." />
     <ItemGroup>
-      <ResolvedFileToPublish Condition="!$([System.String]::Copy('%(RelativePath)').StartsWith('licenses\'))">
+      <ResolvedFileToPublish Condition="!$([System.String]::Copy('%(RelativePath)').StartsWith('licenses\')) and !$([System.String]::Copy('%(RelativePath)').StartsWith('lang\'))">
         <RelativePath>$(RuntimeFolder)%(RelativePath)</RelativePath>
       </ResolvedFileToPublish>
       <ResolvedFileToPublish Include="$(RootAppHost)" RelativePath="$(AssemblyName).exe" CopyToPublishDirectory="PreserveNewest" />
@@ -73,7 +96,7 @@
       <PublishFolderArranged>true</PublishFolderArranged>
     </PropertyGroup>
   </Target>
-  <Target Name="CheckPublishFolder" AfterTargets="Publish">
+  <Target Name="CheckPublishFolder" Condition="'$(Msix)' != 'true'" AfterTargets="Publish">
     <Error Condition="'$(PublishFolderArranged)' != 'true'" Text="ArrangePublishFolder did not run. Check it against the .NET SDK." />
   </Target>
 </Project>

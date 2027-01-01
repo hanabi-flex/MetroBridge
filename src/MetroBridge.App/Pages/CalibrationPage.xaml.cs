@@ -22,9 +22,12 @@ public sealed partial class CalibrationPage : Page
         StepBox.ItemsSource = Calibration.Labels;
         StepBox.SelectedIndex = 0;
         bridge.SettingsChanged += Show;
+        Strings.PropertyChanged += (sender, e) => Show();
         bridge.StatusUpdated += ShowStatus;
         Loaded += (sender, e) => { Show(); ShowStatus(); };
     }
+
+    public Strings Strings => App.Strings;
 
     private void Show()
     {
@@ -32,9 +35,9 @@ public sealed partial class CalibrationPage : Page
         // A draft belongs to the controller it was started with.
         if (draft != null && selected != null && draft.Device != selected.Identity) draft = null;
         var used = bridge.Settings.Calibration;
-        CurrentCard.Description = selected == null ? "컨트롤러를 연결하면 실측 패턴이 적용됩니다."
-            : used.Device != selected.Identity ? "다른 USB 포트에서 등록한 패턴입니다. Hmmsim Metro를 고르면 실측 패턴으로 바뀝니다."
-            : Problem(used) ?? (Same(used, Calibration.MeasuredHid(used.Device)) ? "실측 패턴" : "직접 등록한 패턴");
+        CurrentCard.Description = selected == null ? Strings.Get("calibration.state.nodevice")
+            : used.Device != selected.Identity ? Strings.Get("calibration.state.otherport")
+            : Problem(used) ?? (Same(used, Calibration.MeasuredHid(used.Device)) ? Strings.Get("calibration.state.measured") : Strings.Get("calibration.state.manual"));
         MeasuredButton.IsEnabled = selected != null;
 
         var registered = draft?.Samples.Keys.ToArray() ?? [];
@@ -42,7 +45,8 @@ public sealed partial class CalibrationPage : Page
         BrakeStrip.ShowActive(registered);
         ButtonStrip.ShowActive(registered);
         string problem = draft == null ? null : Problem(draft);
-        DraftText.Text = draft == null ? "기준점을 등록하면 시작합니다." : registered.Length + "/" + Calibration.Labels.Length + " 등록" + (problem == null ? " · 저장할 수 있습니다." : registered.Length == Calibration.Labels.Length ? " · " + problem : "");
+        string state = draft == null ? "empty" : problem == null ? "ready" : registered.Length == Calibration.Labels.Length ? "problem" : "progress";
+        DraftText.Text = Strings.Format("calibration.draft." + state, ("count", registered.Length), ("total", Calibration.Labels.Length), ("problem", problem));
         StepBox.IsEnabled = CaptureButton.IsEnabled = DiscardButton.IsEnabled = draft != null;
         ApplyButton.IsEnabled = draft != null && problem == null;
     }
@@ -52,7 +56,7 @@ public sealed partial class CalibrationPage : Page
         Editor.IsEnabled = !bridge.Status.Busy;
         NeutralButton.IsEnabled = bridge.Status.InputPresent;
         BusyInfo.IsOpen = bridge.Status.Busy;
-        RawText.Text = bridge.Status.InputPresent ? bridge.Status.Raw : "컨트롤러 입력 없음";
+        RawText.Text = bridge.Status.InputPresent ? bridge.Status.Raw : Strings.Get("calibration.noinput");
     }
 
     private static string Problem(Calibration calibration)
@@ -67,7 +71,7 @@ public sealed partial class CalibrationPage : Page
     private void OnMeasured(object sender, RoutedEventArgs e)
     {
         if (bridge.Host.Selected is { } device && bridge.Change(x => x.Calibration = Calibration.MeasuredHid(device.Identity)))
-            App.Window.Notify("실측 패턴을 적용했습니다.");
+            App.Window.Notify(Strings.Get("calibration.restored"));
     }
 
     private void OnNeutral(object sender, RoutedEventArgs e) => bridge.Try(() =>
@@ -81,14 +85,14 @@ public sealed partial class CalibrationPage : Page
     private void OnCapture(object sender, RoutedEventArgs e) => bridge.Try(() =>
     {
         ulong pattern = bridge.Host.CapturePattern(out string device);
-        if (draft == null || draft.Device != device) throw new InvalidOperationException("먼저 이 장치의 기준점을 등록하세요.");
+        if (draft == null || draft.Device != device) throw new InvalidOperationException(Strings.Get("calibration.error.reference"));
         string label = (string)StepBox.SelectedItem;
         draft.Samples[label] = pattern;
         string[] group = new[] { Calibration.Power, Calibration.Brake, Calibration.Buttons }.First(x => x.Contains(label));
         // P0 and P4 are expected to share one report.
         string duplicate = group.FirstOrDefault(x => x != label && draft.Samples.TryGetValue(x, out ulong other) && other == pattern
             && !(label is "P0" or "P4" && x is "P0" or "P4"));
-        if (duplicate != null) App.Window.Notify(label + "의 신호가 " + duplicate + "와 같습니다. 위치를 확인하세요.", GrowlCardSeverity.Warning);
+        if (duplicate != null) App.Window.Notify(Strings.Format("calibration.duplicate", ("name", label), ("other", duplicate)), GrowlCardSeverity.Warning);
         if (StepBox.SelectedIndex < Calibration.Labels.Length - 1) StepBox.SelectedIndex++;
         Show();
     });
@@ -99,7 +103,7 @@ public sealed partial class CalibrationPage : Page
     {
         var complete = draft;
         draft = null;
-        if (bridge.Change(x => x.Calibration = complete)) App.Window.Notify("컨트롤러 등록을 저장했습니다.");
+        if (bridge.Change(x => x.Calibration = complete)) App.Window.Notify(Strings.Get("calibration.saved"));
         else { draft = complete; Show(); }
     }
 }

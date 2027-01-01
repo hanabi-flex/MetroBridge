@@ -38,10 +38,10 @@ namespace MetroBridge.Jrets
             else if (pad == null) Open(request);
             if (snapshot == null)
             {
-                ResetInput("HID 연결 해제");
+                ResetInput(Strings.Current.Get("log.jrets.reason.hid"));
                 if (pad != null && !waitingForInput)
                 {
-                    host.Log("지원 HID 장치를 연결하세요. 검색 중...");
+                    host.Log(Strings.Current.Get("log.jrets.nodevice"));
                     waitingForInput = true;
                 }
                 View = LinkView.Empty;
@@ -80,14 +80,14 @@ namespace MetroBridge.Jrets
                     lastHeld = JretsAction.None;
                 }
                 if (controller.Synchronized && foreground) sender.Advance(pad, 0, NotchController.EmergencyBrake);
-                if (!foreground || controller.Brake == NotchController.EmergencyBrake) Desynchronize("컨트롤러 분리");
+                if (!foreground || controller.Brake == NotchController.EmergencyBrake) Desynchronize(Strings.Current.Get("log.jrets.reason.controller"));
             }
             View = LinkView.Empty with { Synchronized = controller.Synchronized, GameForeground = pad != null && foreground };
         }
 
         private void Open(LinkRequest request)
         {
-            host.Log("가상 Xbox 360 컨트롤러 생성 중...");
+            host.Log(Strings.Current.Get("log.jrets.creating"));
             pad = create();
             pad.Send(NotchCommand.None);
             mapping = request.Buttons;
@@ -96,8 +96,8 @@ namespace MetroBridge.Jrets
             lastHeld = JretsAction.None;
             waitingForInput = false;
             host.Connected = true;
-            host.Log("가상 Xbox 360 컨트롤러 생성 완료. Steam Input의 Xbox360 Basic 공식 레이아웃을 적용하세요.");
-            host.Log("버튼 매핑: " + string.Join(", ", Calibration.Buttons.Select(name => name + "=" + ButtonMapping.Label(mapping[name]))));
+            host.Log(Strings.Current.Get("log.jrets.created"));
+            host.Log(Strings.Current.Format("log.jrets.mapping", ("mapping", string.Join(", ", Calibration.Buttons.Select(name => name + "=" + ButtonMapping.Label(mapping[name]))))));
         }
 
         private void Drive(Snapshot snapshot, long now)
@@ -106,7 +106,7 @@ namespace MetroBridge.Jrets
             var physicalButtons = ButtonMapping.Read(calibration, snapshot.Pattern);
             bool toggle = gesture.Update(physicalButtons, foreground, now);
             bool disarm = toggle && controller.Synchronized;
-            string reason = !foreground ? "게임 포커스 상실" : disarm ? "SELECT+START 입력" : !engine.Valid ? "HID 위치 판별 불가" : null;
+            string reason = !foreground ? Strings.Current.Get("log.jrets.reason.focus") : disarm ? Strings.Current.Get("log.jrets.reason.buttons") : !engine.Valid ? Strings.Current.Get("log.jrets.reason.position") : null;
             if (reason != null) Desynchronize(reason);
             if (toggle && !disarm) Synchronize(snapshot, now);
             if (engine.Valid)
@@ -114,7 +114,7 @@ namespace MetroBridge.Jrets
                 string physical = engine.StablePower + " / " + engine.StableBrake;
                 if (physical != previousPhysical)
                 {
-                    host.Log("물리 입력: " + physical);
+                    host.Log(Strings.Current.Format("log.jrets.physical", ("position", physical)));
                     previousPhysical = physical;
                 }
             }
@@ -123,7 +123,7 @@ namespace MetroBridge.Jrets
             if (mapped.Held != lastHeld)
             {
                 pad.Send(NotchCommand.None, mapped.Held);
-                host.Log(mapped.Held == JretsAction.None ? "경적 해제" : "경적 유지: " + ButtonMapping.Label(mapped.Held));
+                host.Log(mapped.Held == JretsAction.None ? Strings.Current.Get("log.jrets.horn.off") : Strings.Current.Format("log.jrets.horn.on", ("name", ButtonMapping.Label(mapped.Held))));
                 lastHeld = mapped.Held;
             }
             if (!enabled) return;
@@ -145,14 +145,14 @@ namespace MetroBridge.Jrets
                 host.ControllerLost = false;
                 controller.Synchronize(NotchController.MapBrake(brake));
                 sender.Hold(now);
-                host.Log("동기화: P0 / " + NotchController.BrakeName(controller.Brake));
+                host.Log(Strings.Current.Format("log.jrets.sync", ("brake", NotchController.BrakeName(controller.Brake))));
             }
-            else host.LogFailure("동기화 실패: 실제 P0 및 정규 제동 위치에 놓으세요.");
+            else host.LogFailure(Strings.Current.Get("log.jrets.sync.failed"));
         }
 
         private void Desynchronize(string reason)
         {
-            if (controller.Synchronized) host.Log("동기화 해제: " + reason);
+            if (controller.Synchronized) host.Log(Strings.Current.Format("log.jrets.unsync", ("reason", reason)));
             controller.Invalidate();
         }
 
@@ -185,7 +185,7 @@ namespace MetroBridge.Jrets
 
         public void Fail(Exception error, LinkRequest request)
         {
-            host.LogFailure("JRETS 연결 오류: " + error.Message);
+            host.LogFailure(Strings.Current.Format("log.jrets.error", ("reason", error.Message)));
             host.CancelRequest();
             Close(request);
         }
@@ -193,17 +193,17 @@ namespace MetroBridge.Jrets
         public void Close(LinkRequest request)
         {
             if (pad == null) { host.Connected = false; return; }
-            Desynchronize("연결 종료");
+            Desynchronize(Strings.Current.Get("log.jrets.reason.closed"));
             lastHeld = JretsAction.None;
             foreground = false;
             var closing = pad;
             pad = null;
             try { closing.Send(NotchCommand.None); }
-            catch (Exception e) { host.Log("가상 컨트롤러 해제 입력 실패: " + e.Message); }
+            catch (Exception e) { host.Log(Strings.Current.Format("log.jrets.release.failed", ("reason", e.Message))); }
             try { closing.Dispose(); }
-            catch (Exception e) { host.Log("가상 컨트롤러 제거 실패: " + e.Message); }
+            catch (Exception e) { host.Log(Strings.Current.Format("log.jrets.remove.failed", ("reason", e.Message))); }
             host.Connected = false;
-            host.Log("가상 Xbox 360 컨트롤러를 제거했습니다.");
+            host.Log(Strings.Current.Get("log.jrets.removed"));
         }
 
         public void Reset()
@@ -249,7 +249,7 @@ namespace MetroBridge.Jrets
                 pad.Send(NotchCommand.None, foregroundAfterPulse ? held : JretsAction.None);
             }
             if (!foregroundAfterPulse) { controller.Invalidate(); return; }
-            if (pulse != JretsAction.None) log("버튼 입력: " + pulse);
+            if (pulse != JretsAction.None) log(Strings.Current.Format("log.jrets.button", ("name", ButtonMapping.Label(pulse))));
             if (command == NotchCommand.None) return;
             controller.Sent(command);
             next = clock() + ReleaseMs;

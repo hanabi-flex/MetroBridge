@@ -15,6 +15,7 @@ public sealed partial class JretsPage : Page
     private static readonly JretsAction[] Actions = Enum.GetValues<JretsAction>();
     private readonly BridgeService bridge = App.Bridge;
     private readonly Dictionary<string, ComboBox> choices = new();
+    private readonly TextBlock physicalHeader, gameHeader;
     private bool loading;
 
     public JretsPage()
@@ -22,25 +23,43 @@ public sealed partial class JretsPage : Page
         InitializeComponent();
         foreach (string button in Calibration.Buttons)
         {
-            var box = new ComboBox { Width = 320, ItemsSource = Actions.Select(ButtonMapping.Label).ToList() };
-            AutomationProperties.SetName(box, button + " 기능");
+            var box = new ComboBox { Width = 320 };
             box.SelectionChanged += OnChanged;
             choices[button] = box;
             ButtonGroup.Items.Add(new SettingsCard { Header = button, Content = box });
         }
         BrakeTable.RowDefinitions.Add(new RowDefinition());
         BrakeTable.RowDefinitions.Add(new RowDefinition());
-        AddRow(0, "물리", Calibration.Brake);
-        AddRow(1, "게임", Enumerable.Range(0, Calibration.Brake.Length).Select(x => NotchController.BrakeName(NotchController.MapBrake(x))));
+        physicalHeader = AddRow(0, Calibration.Brake);
+        gameHeader = AddRow(1, Enumerable.Range(0, Calibration.Brake.Length).Select(x => NotchController.BrakeName(NotchController.MapBrake(x))));
+        Translate();
+        Strings.PropertyChanged += (sender, e) => { Translate(); Show(); };
         bridge.SettingsChanged += Show;
         bridge.StatusUpdated += ShowBusy;
         Loaded += (sender, e) => { Show(); ShowBusy(); };
     }
 
-    private void AddRow(int row, string header, IEnumerable<string> values)
+    public Strings Strings => App.Strings;
+
+    private void Translate()
+    {
+        loading = true;
+        foreach (var choice in choices)
+        {
+            choice.Value.ItemsSource = Actions.Select(ButtonMapping.Label).ToList();
+            AutomationProperties.SetName(choice.Value, Strings.Format("jrets.button.label", ("name", choice.Key)));
+        }
+        loading = false;
+        physicalHeader.Text = Strings.Get("jrets.brake.physical");
+        gameHeader.Text = Strings.Get("jrets.brake.game");
+    }
+
+    /// <summary>Adds a row of values and returns its empty header.</summary>
+    private TextBlock AddRow(int row, IEnumerable<string> values)
     {
         int column = 0;
-        foreach (string value in new[] { header }.Concat(values))
+        TextBlock header = null;
+        foreach (string value in values.Prepend(""))
         {
             if (row == 0) BrakeTable.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             var text = new TextBlock { Text = value, HorizontalAlignment = HorizontalAlignment.Center };
@@ -48,7 +67,9 @@ public sealed partial class JretsPage : Page
             Grid.SetRow(text, row);
             Grid.SetColumn(text, column++);
             BrakeTable.Children.Add(text);
+            header ??= text;
         }
+        return header;
     }
 
     private void Show()

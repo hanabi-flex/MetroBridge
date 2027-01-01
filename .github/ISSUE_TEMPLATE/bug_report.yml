@@ -10,8 +10,8 @@ body:
 
         새 버그를 신고하기 전에 확인해 주세요.
 
-        - [기존 이슈](https://github.com/hanabi-flex/hmmsim-controller-bridge/issues?q=is%3Aissue)에서 같은 문제가 신고되었는지 확인해 주세요.
-        - [사용 설명서](https://github.com/hanabi-flex/hmmsim-controller-bridge/blob/main/docs/USER.md) 및 [알려진 제한](https://github.com/hanabi-flex/hmmsim-controller-bridge/blob/main/docs/LIMITATIONS.md)을 확인해 주세요.
+        - [기존 이슈](https://github.com/hanabi-flex/MetroBridge/issues?q=is%3Aissue)에서 같은 문제가 신고되었는지 확인해 주세요.
+        - [사용 안내](https://github.com/hanabi-flex/MetroBridge/blob/main/docs/guide/usage.md) 및 [알려진 제한](https://github.com/hanabi-flex/MetroBridge/blob/main/docs/LIMITATIONS.md)을 확인해 주세요.
         - 브리지를 연결하지 않아도 발생하는 Hmmsim Metro 자체의 문제는 게임 개발사에 문의해 주세요.
 
   - type: input

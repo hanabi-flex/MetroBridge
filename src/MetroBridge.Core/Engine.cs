@@ -39,7 +39,7 @@ namespace MetroBridge
 		}
 		public void SynchronizeP0(string raw)
 		{
-			if(raw!="P0/P4") throw new InvalidOperationException("P0 위치와 일치하는 HID 보고서가 아닙니다.");
+			if(raw!="P0/P4") throw new InvalidOperationException(Strings.Current.Get("error.sync.report"));
 			observed=raw;
 			consecutive=2;
 			Position="P0";
@@ -77,7 +77,7 @@ namespace MetroBridge
 		}
 		public void SynchronizeP0(Snapshot snapshot,long now)
 		{
-			if(!calibration.HidLeftPriority) throw new InvalidOperationException("이 장치는 P0 보정을 지원하지 않습니다.");
+			if(!calibration.HidLeftPriority) throw new InvalidOperationException(Strings.Current.Get("error.sync.unsupported"));
 			history.SynchronizeP0(calibration.Decode(snapshot.Pattern,Calibration.Power));
 			power.Update("P0",now,0);
 			synchronizationRequired=false;
@@ -114,7 +114,7 @@ namespace MetroBridge
 			{
 				// The measured additional positions and shared transition code are unassigned in Metro.
 				brake.Update(brake.Value,now,delay);
-				Brake="무단("+ (snapshot.HidReport[1]&0xF0).ToString("X2") +")";
+				Brake=Strings.Current.Format("input.between",("code",(snapshot.HidReport[1]&0xF0).ToString("X2")));
 			}
 			else brake.Update(Brake,now,delay);
 			StableBrake=brake.Value;

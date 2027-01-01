@@ -10,7 +10,7 @@ body:
 
         새 기능을 제안하기 전에 확인해 주세요.
 
-        - [기존 이슈](https://github.com/hanabi-flex/hmmsim-controller-bridge/issues?q=is%3Aissue)에서 같은 제안이 있는지 먼저 찾아 주세요.
+        - [기존 이슈](https://github.com/hanabi-flex/MetroBridge/issues?q=is%3Aissue)에서 같은 제안이 있는지 먼저 찾아 주세요.
         - **범위**: 컨트롤러 입력, 캘리브레이션, 차량별 노치 변환, 버튼 매핑, 시리얼 통신, UI 및 안정성 개선 등을 제안할 수 있습니다.
         - 새로운 컨트롤러나 시뮬레이터와의 연동을 요청할 때는 모델명과 입력 방식, 공개된 통신 규격 또는 관련 자료를 함께 알려 주세요.
 

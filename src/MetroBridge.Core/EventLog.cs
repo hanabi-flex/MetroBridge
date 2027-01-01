@@ -37,7 +37,7 @@ namespace MetroBridge
                 }
                 catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
                 {
-                    if (failure != e.Message) error = "로그 파일 오류: " + e.Message;
+                    if (failure != e.Message) error = Strings.Current.Format("log.file.error", ("reason", e.Message));
                     failure = e.Message;
                 }
             }

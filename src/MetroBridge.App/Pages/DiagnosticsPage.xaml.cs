@@ -25,11 +25,13 @@ public sealed partial class DiagnosticsPage : Page
         Loaded += (sender, e) => { logChanged = true; LogBox.Select(0, 0); ShowStatus(); };
     }
 
+    public Strings Strings => App.Strings;
+
     private void ShowStatus()
     {
         if (!IsLoaded) return;
         var status = bridge.Status;
-        RawText.Text = status.Raw.Length > 0 ? status.Raw : string.IsNullOrEmpty(status.InputError) ? "입력 없음" : status.InputError;
+        RawText.Text = status.Raw.Length > 0 ? status.Raw : string.IsNullOrEmpty(status.InputError) ? Strings.Get("diagnostics.noinput") : status.InputError;
         SendButton.IsEnabled = status.Connected && status.Target == GameTarget.Hmmsim;
         // Leave the text alone while the user is selecting from it.
         if (!logChanged || LogBox.SelectionLength > 0) return;
@@ -47,7 +49,7 @@ public sealed partial class DiagnosticsPage : Page
     private void OnSend(object sender, RoutedEventArgs e) => bridge.Try(() =>
     {
         bridge.Host.SendManual(ManualBox.Text);
-        App.Window.Notify("메시지를 보냈습니다.");
+        App.Window.Notify(Strings.Get("diagnostics.manual.sent"));
     });
 
     private void OnOpenFolder(object sender, RoutedEventArgs e) => bridge.Try(() =>

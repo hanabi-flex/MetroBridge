@@ -18,7 +18,7 @@ namespace MetroBridge
 		public static Snapshot FromHid(byte[] report)
 		{
 			if(report==null || report.Length!=8 || report[0]!=0)
-				throw new FormatException("지원하지 않는 HID 보고서입니다.");
+				throw new FormatException(Strings.Current.Get("error.hid.report"));
 			uint buttons=(uint)(((report[1]&8)>>3)|((report[1]&4)>>1)|((report[1]&2)<<1));
 			buttons|=(uint)((report[2]&2)<<2);
 			buttons|=(uint)((report[2]&1)<<4);
@@ -84,25 +84,25 @@ namespace MetroBridge
 		public void Validate()
 		{
 			if (!Neutral.HasValue || Samples == null || Labels.Any(x => !Samples.ContainsKey(x)))
-				throw new InvalidOperationException("캘리브레이션이 완성되지 않았습니다.");
+				throw new InvalidOperationException(Strings.Current.Get("error.calibration.incomplete"));
 			if (Samples["P0"] != Neutral || Samples["B0"] != Neutral)
-				throw new InvalidOperationException("P0 및 B0 기준점이 일치하지 않습니다.");
+				throw new InvalidOperationException(Strings.Current.Get("error.calibration.reference"));
 			ulong power = Mask(Power), brake = Mask(Brake), buttons = Mask(Buttons);
 			if ((power & brake) != 0 || (power & buttons) != 0 || (brake & buttons) != 0)
-				throw new InvalidOperationException("조작부 간 입력 비트가 중복됩니다. 기준 자세와 입력 형식을 확인하세요.");
+				throw new InvalidOperationException(Strings.Current.Get("error.calibration.overlap"));
 			foreach (var group in new[] { Power, Brake, Buttons })
 			{
 				var distinct=group.Select(x => Samples[x]).Distinct().Count();
 				bool expectedOverlap=HidLeftPriority && group==Power && Samples["P0"]==Samples["P4"] && distinct==group.Length-1;
 				if (distinct!=group.Length && !expectedOverlap)
-					throw new InvalidOperationException("동일한 입력 패턴이 등록되었습니다.");
+					throw new InvalidOperationException(Strings.Current.Get("error.calibration.duplicate"));
 			}
 			ulong used = 0;
 			foreach (string button in Buttons)
 			{
 				ulong mask = Samples[button] ^ Neutral.Value;
 				if (mask == 0 || (used & mask) != 0)
-					throw new InvalidOperationException("물리 버튼 입력이 독립적으로 구분되지 않습니다.");
+					throw new InvalidOperationException(Strings.Current.Get("error.calibration.button"));
 				used |= mask;
 			}
 		}
@@ -178,12 +178,12 @@ namespace MetroBridge
 			if (!Protocol.Switches.ContainsKey(Key) || !Protocol.Switches[Key].Contains(Active) ||
 				!Protocol.Switches[Key].Contains(Inactive) || Active == Inactive ||
 				!new[] {"Hold","Toggle","Pulse"}.Contains(Mode))
-				throw new InvalidOperationException("버튼 설정 오류: " + Key);
+				throw new InvalidOperationException(Strings.Current.Format("error.mapping", ("name", Key)));
 		}
 	}
 	public class Profile
 	{
-		public string Name = "투핸들 정수";
+		public string Name = Strings.Current.Get("profiles.default.integer");
 		public bool Single;
 		public bool Fractional;
 		public decimal[] Power = {0,1,2,3,3,4};
@@ -193,17 +193,17 @@ namespace MetroBridge
 		{
 			if (String.IsNullOrWhiteSpace(Name) || Power == null || Brake == null || Power.Length != 6 || Brake.Length != 10 ||
 				Power.Any(x => x < 0 || x > 4 || (!Fractional && x != Decimal.Truncate(x))) || Brake.Any(x => x < 0 || x > 9))
-				throw new InvalidOperationException("잘못된 차량 프로필입니다.");
+				throw new InvalidOperationException(Strings.Current.Get("error.profile"));
 			if (Mappings == null || Calibration.Buttons.Any(x => !Mappings.ContainsKey(x) || Mappings[x] == null))
-				throw new InvalidOperationException("버튼 설정이 누락되었습니다.");
+				throw new InvalidOperationException(Strings.Current.Get("error.mapping.missing"));
 			foreach (var m in Mappings.Values) m.Validate();
 			var keys = Mappings.Values.Where(x => x.Key != "").Select(x => x.Key);
-			if (keys.Distinct().Count() != keys.Count()) throw new InvalidOperationException("버튼 기능이 중복됩니다.");
+			if (keys.Distinct().Count() != keys.Count()) throw new InvalidOperationException(Strings.Current.Get("error.mapping.duplicate"));
 		}
 		public Tuple<decimal,int> Convert(string power, string brake)
 		{
 			int p = Array.IndexOf(Calibration.Power,power), b = Array.IndexOf(Calibration.Brake,brake);
-			if (p < 0 || b < 0) throw new InvalidOperationException("잘못된 핸들 입력");
+			if (p < 0 || b < 0) throw new InvalidOperationException(Strings.Current.Get("error.handle"));
 			return Tuple.Create(Single && b != 0 ? 0m : Power[p], Brake[b]);
 		}
 	}
@@ -213,8 +213,8 @@ namespace MetroBridge
 		public Calibration Calibration = new Calibration();
 		public List<Profile> Profiles = new List<Profile> {
 			new Profile {Mappings=DefaultMappings()},
-			new Profile {Name="투핸들 소수점",Fractional=true,Power=new decimal[]{0,1,1.8m,2.5m,3.3m,4},Mappings=DefaultMappings()},
-			new Profile {Name="원핸들 정수",Single=true,Mappings=DefaultMappings()}
+			new Profile {Name=Strings.Current.Get("profiles.default.fractional"),Fractional=true,Power=new decimal[]{0,1,1.8m,2.5m,3.3m,4},Mappings=DefaultMappings()},
+			new Profile {Name=Strings.Current.Get("profiles.default.single"),Single=true,Mappings=DefaultMappings()}
 		};
 		private static Dictionary<string,Mapping> DefaultMappings()
 		{
@@ -226,8 +226,25 @@ namespace MetroBridge
 				{"START",new Mapping {Key="ELBCOS",Active="Cut",Inactive="Normal",Mode="Toggle"}}
 			};
 		}
+		private static readonly string[] DefaultNames = {"profiles.default.integer","profiles.default.fractional","profiles.default.single"};
+		/// <summary>Renames the profiles that still have a default name in another language. Returns the old and new names.</summary>
+		public List<(string Old, string New)> TranslateDefaultNames(Strings strings)
+		{
+			var renamed = new List<(string Old, string New)>();
+			foreach (var profile in Profiles)
+			{
+				string key = DefaultNames.FirstOrDefault(x => strings.Catalog.Languages.Any(file => file.Strings.TryGetValue(x, out string name) && name == profile.Name));
+				if (key == null) continue;
+				string translated = strings.Get(key);
+				if (Profiles.Any(x => x.Name == translated)) continue;
+				if (ProfileName == profile.Name) ProfileName = translated;
+				renamed.Add((profile.Name, translated));
+				profile.Name = translated;
+			}
+			return renamed;
+		}
 		public GameTarget Target;
-		public string Device = "", Port = "", ProfileName = "투핸들 소수점";
+		public string Device = "", Port = "", ProfileName = Strings.Current.Get("profiles.default.fractional");
 		public int Interval = 100, Filter = 50;
 		public bool AutoConnect, Reconnect, SendOnDisconnect;
 		public decimal DisconnectPower = 0;
@@ -237,7 +254,7 @@ namespace MetroBridge
 			if (Calibration == null || Profiles == null || Profiles.Count == 0 || Profiles.Select(x => x.Name).Distinct().Count() != Profiles.Count ||
 				!Profiles.Any(x => x.Name == ProfileName) || Interval < 50 || Interval > 100 || Filter < 0 || Filter > 1000 ||
 				!Enum.IsDefined(Target) || DisconnectPower < 0 || DisconnectPower > 4 || DisconnectBrake < 0 || DisconnectBrake > 9)
-				throw new InvalidOperationException("설정 범위가 잘못되었습니다.");
+				throw new InvalidOperationException(Strings.Current.Get("error.settings.range"));
 			foreach (var profile in Profiles) profile.Validate();
 		}
 		// Written by every version, unlike Target.
@@ -258,7 +275,7 @@ namespace MetroBridge
 				}
 				catch (Exception e) when (e is JsonException || e is SerializationException)
 				{
-					throw new InvalidOperationException("MetroBridge 설정 파일이 아니거나 손상된 파일입니다.", e);
+					throw new InvalidOperationException(Strings.Current.Get("error.settings.file"), e);
 				}
 			}
 			value.Validate();
@@ -297,17 +314,17 @@ namespace MetroBridge
 		}
 		public static string Validate(string frame)
 		{
-			if (String.IsNullOrEmpty(frame) || !frame.EndsWith(";")) throw new FormatException("메시지 종료 문자가 없습니다.");
+			if (String.IsNullOrEmpty(frame) || !frame.EndsWith(";")) throw new FormatException(Strings.Current.Get("error.frame.end"));
 			var seen = new HashSet<string>();
 			foreach (string pair in frame.Substring(0,frame.Length-1).Split(','))
 			{
 				var p = pair.Split('=');
-				if (p.Length != 2 || !seen.Add(p[0])) throw new FormatException("잘못된 메시지: " + pair);
+				if (p.Length != 2 || !seen.Add(p[0])) throw new FormatException(Strings.Current.Format("error.frame.pair", ("text", pair)));
 				decimal n;
 				if (p[0] == "PowerNotch" && Decimal.TryParse(p[1],NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out n) && n >= 0 && n <= 4) continue;
 				if (p[0] == "BrakeNotch" && Decimal.TryParse(p[1],NumberStyles.None,CultureInfo.InvariantCulture,out n) && n >= 0 && n <= 9) continue;
 				if (Switches.ContainsKey(p[0]) && Switches[p[0]].Contains(p[1])) continue;
-				throw new FormatException("지원 범위 외 값: " + pair);
+				throw new FormatException(Strings.Current.Format("error.frame.value", ("text", pair)));
 			}
 			return frame;
 		}
