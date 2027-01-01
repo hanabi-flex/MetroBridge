@@ -5,10 +5,12 @@
 - MetroBridge 자체 소스 및 문서: MIT (LICENSE 참조).
 
 - 배포 폴더에 포함하는 구성 요소:
-  - .NET 10 런타임, System.IO.Ports, CsWinRT (MIT)
-  - Windows App SDK / WinUI 3, WebView2, Win2D (Microsoft 재배포 조건)
+  - .NET 10 런타임, System.IO.Ports, CsWinRT (MIT, `licenses` 폴더)
+  - Windows App SDK / WinUI 3, WebView2, Win2D (Microsoft 재배포 조건, `licenses` 폴더)
   - [DevWinUI 12.1.0](https://github.com/ghost1372/DevWinUI) (MIT, `licenses` 폴더)
   - [HIDMaestro v2.4.2](https://github.com/hifihedgehog/HIDMaestro) (MIT, `licenses` 폴더에 제3자 고지 포함)
+  - Windows SDK 프로젝션 (Microsoft 재배포 조건, `licenses` 폴더)
+  - DevWinUI와 함께 들어가는 Humanizer, Microsoft.CodeAnalysis, System.Composition (MIT, `licenses` 폴더)
 - WinMM, HID 및 SetupAPI는 Windows 기본 구성 요소다.
 - SerialLoom: 별도로 사용자가 설치하는 MIT 라이선스 프로젝트. 프로그램 배포물에 포함하지 않는다. https://github.com/RahulP5/SerialLoom
 - Microsoft-signed usbip-win2 드라이버는 SerialLoom 설치 프로그램의 구성 요소다. 이 배포물에 포함하지 않는다.

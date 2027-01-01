@@ -16,7 +16,7 @@ Steam에 실물 PS2 Controller와 가상 Xbox 360 Controller가 함께 나타나
 
 ## 버튼 매핑
 
-**JRETS 버튼** 화면에서 A, B, C, SELECT, START에 아래 기능을 각각 지정할 수 있다. 초기값은 `지정 안 함`이며 고르는 즉시 `%LocalAppData%\MetroBridge\jrets-buttons.json`에 저장된다. 연결된 동안에는 바꿀 수 없으므로 먼저 연결을 해제한다.
+**JRETS 버튼** 화면에서 A, B, C, SELECT, START에 아래 기능을 각각 지정할 수 있다. 처음에는 A=EB 리셋, B=정속주행/억속 2, C=공기경적, SELECT=ATS 확인, START=경보지속이 지정되어 있다. 고르는 즉시 `%LocalAppData%\MetroBridge\jrets-buttons.json`에 저장된다. 연결된 동안에는 바꿀 수 없으므로 먼저 연결을 해제한다.
 
 | 선택 기능 | Xbox360 Basic 운전 입력 | 동작 |
 |---|---|---|

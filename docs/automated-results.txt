@@ -41,6 +41,7 @@ PASS host JRETS emergency brake and chord release
 PASS host JRETS keeps the pad when the controller moves to another port
 PASS host JRETS waits for a controller and reports driver failure
 PASS settings from v0.2.0 load with both games' data
+PASS a new user starts with usable profiles and buttons
 PASS settings reject files that are not settings
 PASS event log rotation
-PASS=45 FAIL=0
+PASS=46 FAIL=0
