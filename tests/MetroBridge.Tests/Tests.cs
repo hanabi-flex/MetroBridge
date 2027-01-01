@@ -44,10 +44,14 @@ public static class Tests
 	{
 		for(int i=0;i<samples;i++){engine.Update(snapshot,now);now+=8;}
 	}
+	private static Profile Fractional()
+	{
+		return new Profile{Name="fractional",Fractional=true,Power=new decimal[]{0,1,1.8m,2.5m,3.3m,4}};
+	}
 	private static void TestHid()
 	{
 		var calibration=Calibration.MeasuredHid("measured");
-		var profile=new Settings().Profiles[1];
+		var profile=Fractional();
 		Check("HID all measured masks",()=>{
 			calibration.Validate();
 			Equal("P0/P4",calibration.Decode(Hid(0xB0,0).Pattern,Calibration.Power));
@@ -136,7 +140,7 @@ public static class Tests
 			Feed(engine,Hid(0xF0,0),ref now);Equal(9,engine.Output.Item2);
 		});
 		Check("HID lost controller forgets the handles and buttons",()=>{
-			var mapped=new Settings().Profiles[1];
+			var mapped=Fractional();
 			mapped.Mappings["A"]=new Mapping{Key="Klaxon",Mode="Pulse"};mapped.Mappings["B"]=new Mapping{Key="HLpS",Mode="Toggle"};
 			var engine=new Engine(calibration,mapped,50);long now=0;var none=new Dictionary<string,string>();
 			engine.SynchronizeP0(Hid(0xB0,0),now);Feed(engine,Hid(0xB1,255),ref now);Equal(1m,engine.Output.Item1);

@@ -38,6 +38,13 @@ namespace MetroBridge.Jrets
             }
         }
 
+        /// <summary>The functions a new user starts with.</summary>
+        public static ButtonMapping CreateDefault() => new()
+        {
+            ["A"] = JretsAction.EbReset, ["B"] = JretsAction.CruiseControl, ["C"] = JretsAction.AirHorn,
+            ["SELECT"] = JretsAction.AtsConfirm, ["START"] = JretsAction.AlarmContinuation
+        };
+
         public bool IsEmpty => mappings.Values.All(action => action == JretsAction.None);
 
         public ButtonMapping Copy()
@@ -62,7 +69,7 @@ namespace MetroBridge.Jrets
         public static ButtonMapping Load(string path)
         {
             var result = new ButtonMapping();
-            if (!File.Exists(path)) return result;
+            if (!File.Exists(path)) return CreateDefault();
             var data = JsonSerializer.Deserialize<Dictionary<string, JretsAction>>(File.ReadAllText(path), JsonOptions)
                 ?? throw new InvalidDataException("버튼 설정 파일이 비어 있습니다.");
             foreach (var pair in data) result[pair.Key] = pair.Value;
