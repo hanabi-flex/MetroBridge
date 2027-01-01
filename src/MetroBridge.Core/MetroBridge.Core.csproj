@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>MetroBridge</RootNamespace>
+    <AssemblyTitle>MetroBridge controller core</AssemblyTitle>
+    <!-- HIDMaestro does not annotate its supported platforms; this project is Windows only. -->
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="MetroBridge.Tests" />
+    <PackageReference Include="System.IO.Ports" Version="10.0.0" />
+    <Reference Include="HIDMaestro.Core">
+      <HintPath>$(HidMaestroPath)HIDMaestro.Core.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+  </ItemGroup>
+</Project>

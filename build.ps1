@@ -1,17 +1,35 @@
+param([string]$Dotnet = 'dotnet')
+
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
-$compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
-if (!(Test-Path -LiteralPath $compiler)) { throw '.NET Framework 4.8 compiler is required.' }
-New-Item -ItemType Directory -Force dist | Out-Null
-$sources = Get-ChildItem src -Filter *.cs | ForEach-Object FullName
-& $compiler /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /out:dist/MetroBridge.exe /reference:System.Windows.Forms.dll,System.Drawing.dll,System.Runtime.Serialization.dll $sources
+$env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
+
+# HIDMaestro is not on NuGet, so its official release is unpacked into dist.
+$dependency = 'dist\hidmaestro'
+$version = 'v2.4.2'
+$archive = Join-Path $dependency "HIDMaestro-$version.zip"
+$archiveHash = '3AD70C8E93A8984EB340FAAB3CBC72549432971CB8677B9C5EAE5FAA51A15F36'
+if (!(Test-Path (Join-Path $dependency 'HIDMaestro.Core.dll'))) {
+    New-Item -ItemType Directory -Force $dependency | Out-Null
+    if (!(Test-Path $archive) -or (Get-FileHash $archive -Algorithm SHA256).Hash -ne $archiveHash) {
+        Invoke-WebRequest "https://github.com/hifihedgehog/HIDMaestro/releases/download/$version/HIDMaestro-$version.zip" -OutFile $archive -UseBasicParsing
+    }
+    if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne $archiveHash) { throw "$archive does not match the expected SHA-256." }
+    Expand-Archive -LiteralPath $archive -DestinationPath $dependency -Force
+}
+
+# The app carries .NET and the Windows App SDK. The test and diagnostic tool needs the .NET 10 runtime.
+& $Dotnet publish src\MetroBridge.App\MetroBridge.App.csproj -c Release -o dist\MetroBridge
 if ($LASTEXITCODE -ne 0) { throw 'Application build failed.' }
-$core = @('src\Core.cs','src\Devices.cs','src\Engine.cs','src\SerialOutput.cs')
-& $compiler /nologo /target:exe /platform:x64 /codepage:65001 /out:dist/MetroBridge.Tests.exe /reference:System.Runtime.Serialization.dll $core tests\Tests.cs
+& $Dotnet publish tests\MetroBridge.Tests\MetroBridge.Tests.csproj -c Release -o dist\tools
 if ($LASTEXITCODE -ne 0) { throw 'Test build failed.' }
-& dist/MetroBridge.Tests.exe
-if ($LASTEXITCODE -ne 0) { throw 'Tests failed.' }
 
-
-& $compiler /nologo /target:exe /platform:x64 /codepage:65001 /out:dist/HidProbe.exe tests\HidProbe.cs
-if ($LASTEXITCODE -ne 0) { throw 'HID diagnostic build failed.' }
+# The GUI smoke test uses simulated hardware, so it can run beside the automated tests.
+$smoke = Start-Process dist\MetroBridge\MetroBridge.exe -ArgumentList '--smoke' -PassThru
+$null = $smoke.Handle # Keeps the exit code readable after the process ends.
+& dist\tools\MetroBridge.Tests.exe
+$testsFailed = $LASTEXITCODE -ne 0
+$smoke.WaitForExit()
+if ($testsFailed) { throw 'Tests failed.' }
+if ($smoke.ExitCode -ne 0) { throw 'GUI smoke test failed.' }
+Write-Host 'Built dist\MetroBridge\MetroBridge.exe'

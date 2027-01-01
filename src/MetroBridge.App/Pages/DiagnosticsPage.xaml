@@ -1,0 +1,38 @@
+<Page
+    x:Class="MetroBridge.App.Pages.DiagnosticsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:dev="using:DevWinUI"
+    NavigationCacheMode="Required">
+    <ScrollViewer>
+        <StackPanel Style="{StaticResource PageContent}">
+            <TextBlock Style="{StaticResource PageTitle}" Text="진단" />
+            <dev:SettingsCard Header="원시 입력" HeaderIcon="{dev:FontIcon Glyph=&#xE9D9;}">
+                <TextBlock x:Name="RawText" FontFamily="Consolas" IsTextSelectionEnabled="True" />
+            </dev:SettingsCard>
+            <dev:SimpleSettingsGroup Header="Hmmsim 메시지 시험">
+                <dev:SettingsCard Description="선택한 프로필로 변환한 메시지를 아래 입력란에 만듭니다." Header="가상 핸들 위치">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <ComboBox x:Name="PowerBox" Width="88" AutomationProperties.Name="가상 역행 위치" />
+                        <ComboBox x:Name="BrakeBox" Width="88" AutomationProperties.Name="가상 제동 위치" />
+                        <Button Click="OnCompose" Content="메시지 만들기" />
+                    </StackPanel>
+                </dev:SettingsCard>
+                <dev:SettingsCard HorizontalContentAlignment="Stretch" ContentAlignment="Vertical" Description="Hmmsim Metro에 연결된 동안 한 번 보냅니다." Header="수동 메시지">
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="ManualBox" AutomationProperties.Name="수동 메시지" FontFamily="Consolas" Text="PowerNotch=0,BrakeNotch=0;" />
+                        <Button x:Name="SendButton" Grid.Column="1" Click="OnSend" Content="보내기" />
+                    </Grid>
+                </dev:SettingsCard>
+            </dev:SimpleSettingsGroup>
+            <dev:SimpleSettingsGroup Header="이벤트 기록">
+                <TextBox x:Name="LogBox" Height="320" AcceptsReturn="True" AutomationProperties.Name="이벤트 기록" FontFamily="Consolas" FontSize="12" IsReadOnly="True" IsSpellCheckEnabled="False" ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Auto" TextWrapping="NoWrap" />
+                <Button Margin="0,4,0,0" Click="OnOpenFolder" Content="기록 폴더 열기" />
+            </dev:SimpleSettingsGroup>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

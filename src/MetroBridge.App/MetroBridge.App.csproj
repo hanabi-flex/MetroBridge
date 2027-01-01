@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>MetroBridge</AssemblyName>
+    <RootNamespace>MetroBridge.App</RootNamespace>
+    <AssemblyTitle>MetroBridge 컨트롤러 브리지</AssemblyTitle>
+    <Description>SLPH-00051 controller bridge for Hmmsim Metro and JR EAST Train Simulator</Description>
+    <UseWinUI>true</UseWinUI>
+    <WindowsPackageType>None</WindowsPackageType>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
+    <!-- Users only unzip the release: carry both .NET and the Windows App SDK. -->
+    <SelfContained>true</SelfContained>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <SatelliteResourceLanguages>ko;en-US</SatelliteResourceLanguages>
+    <!-- CsWinRT is referenced for the runtime version DevWinUI needs, not to generate projections. -->
+    <CsWinRTGenerateProjection>false</CsWinRTGenerateProjection>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <DefaultLanguage>ko-KR</DefaultLanguage>
+  </PropertyGroup>
+  <ItemGroup>
+    <Content Include="Assets\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <PackageReference Include="DevWinUI" Version="12.1.0" GeneratePathProperty="true" />
+    <PackageReference Include="Microsoft.Windows.CsWinRT" Version="2.3.1" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
+    <ProjectReference Include="..\MetroBridge.Core\MetroBridge.Core.csproj" />
+    <None Include="$(PkgDevWinUI)\LICENSE" Link="licenses\DevWinUI-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <None Include="$(HidMaestroPath)LICENSE" Link="licenses\HIDMaestro-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <None Include="$(HidMaestroPath)THIRD-PARTY-NOTICES.txt" Link="licenses\HIDMaestro-THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <SelfContained>false</SelfContained>
+    <StartupObject>Tests</StartupObject>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\MetroBridge.Core\MetroBridge.Core.csproj" />
+    <Reference Include="HIDMaestro.Core">
+      <HintPath>$(HidMaestroPath)HIDMaestro.Core.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+</Project>

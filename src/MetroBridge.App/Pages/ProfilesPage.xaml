@@ -1,0 +1,60 @@
+<Page
+    x:Class="MetroBridge.App.Pages.ProfilesPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:dev="using:DevWinUI"
+    NavigationCacheMode="Required">
+    <ScrollViewer>
+        <StackPanel Style="{StaticResource PageContent}">
+            <TextBlock Style="{StaticResource PageTitle}" Text="Hmmsim 차량 프로필" />
+            <InfoBar x:Name="BusyInfo" IsClosable="False" Message="연결을 해제하면 수정할 수 있습니다." Severity="Informational" />
+            <ContentControl x:Name="Editor" HorizontalContentAlignment="Stretch" IsTabStop="False">
+                <StackPanel Spacing="4">
+                    <Grid Margin="0,0,0,8" ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition MaxWidth="360" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <ComboBox x:Name="ProfileBox" HorizontalAlignment="Stretch" AutomationProperties.Name="수정할 프로필" SelectionChanged="OnProfileChanged" />
+                        <Button Grid.Column="1" Click="OnCreate" Content="새 프로필" />
+                        <Button x:Name="DeleteButton" Grid.Column="2" Click="OnDelete" Content="삭제" />
+                    </Grid>
+
+                    <dev:SettingsCard Header="이름">
+                        <TextBox x:Name="NameBox" Width="{StaticResource FieldWidth}" AutomationProperties.Name="프로필 이름" TextChanged="OnNameChanged" />
+                    </dev:SettingsCard>
+                    <dev:SettingsCard Description="제동이 B0이 아니면 역행 출력을 0으로 보냅니다." Header="원핸들 (제동 우선)">
+                        <ToggleSwitch x:Name="SingleSwitch" AutomationProperties.Name="원핸들" Toggled="OnEdited" />
+                    </dev:SettingsCard>
+                    <dev:SettingsCard Description="차량이 소수점 역행을 받는지 실제 게임에서 확인한 뒤 사용하세요." Header="소수점 역행 허용">
+                        <ToggleSwitch x:Name="FractionalSwitch" AutomationProperties.Name="소수점 역행 허용" Toggled="OnFractionalChanged" />
+                    </dev:SettingsCard>
+
+                    <dev:SimpleSettingsGroup Header="노치 출력">
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel Spacing="12">
+                                <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="역행 핸들 → PowerNotch (0~4)" />
+                                <VariableSizedWrapGrid x:Name="PowerGrid" ItemHeight="68" ItemWidth="82" Orientation="Horizontal" />
+                                <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="제동 핸들 → BrakeNotch (0~9)" />
+                                <VariableSizedWrapGrid x:Name="BrakeGrid" ItemHeight="68" ItemWidth="82" Orientation="Horizontal" />
+                            </StackPanel>
+                        </Border>
+                    </dev:SimpleSettingsGroup>
+
+                    <dev:SimpleSettingsGroup Header="버튼 기능">
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel x:Name="MappingRows" Spacing="12" />
+                        </Border>
+                    </dev:SimpleSettingsGroup>
+
+                    <StackPanel Margin="0,16,0,0" Orientation="Horizontal" Spacing="8">
+                        <Button x:Name="ApplyButton" Click="OnApply" Content="저장" Style="{StaticResource AccentButtonStyle}" />
+                        <Button x:Name="RevertButton" Click="OnRevert" Content="되돌리기" />
+                        <TextBlock x:Name="DirtyText" VerticalAlignment="Center" Style="{StaticResource Secondary}" Text="저장하지 않은 변경이 있습니다." />
+                    </StackPanel>
+                </StackPanel>
+            </ContentControl>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

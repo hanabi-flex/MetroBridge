@@ -26,9 +26,9 @@ body:
   - type: input
     id: windows-version
     attributes:
-      label: Windows 및 .NET Framework 버전
-      description: Windows 버전과 .NET Framework 버전을 적어 주세요. .NET 버전을 모르면 생략해도 됩니다.
-      placeholder: "Windows 10 22H2 x64, .NET Framework 4.8.1"
+      label: Windows 버전
+      description: Windows 버전을 적어 주세요. v0.2.0 이하라면 .NET 버전도 함께 적어 주세요.
+      placeholder: "Windows 10 22H2 x64"
     validations:
       required: true
 
@@ -93,7 +93,7 @@ body:
     attributes:
       label: 오류 로그 및 입력 기록
       description: |
-        프로그램의 디버그 탭 또는 %LOCALAPPDATA%\MetroBridge\events.log에서 문제 발생 전후의 관련 로그를 복사해 주세요.
+        프로그램의 진단 화면 또는 %LOCALAPPDATA%\MetroBridge\events.log에서 문제 발생 전후의 관련 로그를 복사해 주세요.
         가능하면 원시 HID 보고서, 판별된 핸들 위치, 시리얼 송신 프레임을 포함해 주세요.
         파일 경로의 계정명, 장치 인스턴스 식별자, 그 밖의 개인 정보는 가려 주세요.
       render: text

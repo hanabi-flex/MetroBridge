@@ -1,0 +1,146 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices.WindowsRuntime;
+using System.Threading;
+using System.Threading.Tasks;
+using MetroBridge.App.Services;
+using MetroBridge.Jrets;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Media.Imaging;
+using Windows.Graphics.Imaging;
+
+namespace MetroBridge.App;
+
+/// <summary>
+/// MetroBridge.exe --smoke [folder] opens every page with a simulated controller and exits with 0 when nothing failed.
+/// It uses temporary settings and no real device, port or driver. With a folder it also saves a picture of each page.
+/// </summary>
+internal static class SmokeTest
+{
+    private static readonly string Temporary = Path.Combine(Path.GetTempPath(), "metrobridge-smoke-" + Guid.NewGuid().ToString("N"));
+    private static readonly SimulatedController Controller = new();
+    public static string Failure;
+
+    private sealed partial class SimulatedController : IController
+    {
+        private static readonly Calibration Measured = Calibration.MeasuredHid("simulated");
+        private long pattern = (long)Measured.Neutral.Value;
+        public string Identity => "simulated";
+        public override string ToString() => "SLPH-00051 / JC-PS101USV (HID) [0]";
+        public void Move(params string[] positions) => Interlocked.Exchange(ref pattern,
+            (long)positions.Aggregate(Measured.Neutral.Value, (value, name) => value ^ Measured.Samples[name] ^ Measured.Neutral.Value));
+        public Snapshot Read() { Thread.Sleep(8); return Snapshot.FromHid(BitConverter.GetBytes(Interlocked.Read(ref pattern))); }
+        public void Dispose() { }
+    }
+
+    private sealed partial class NullOutput : IOutput, IJretsPad
+    {
+        public void Write(string message) => Protocol.Validate(message);
+        public void Send(NotchCommand command, JretsAction actions) { }
+        public void Dispose() { }
+    }
+
+    public static BridgeService CreateBridge() => new(Temporary,
+        settings => new BridgeHost(settings, () => new IController[] { Controller }, port => new NullOutput(), () => new NullOutput(), () => true));
+
+    public static async Task RunAsync(MainWindow window, string folder)
+    {
+        try
+        {
+            if (folder != null) Directory.CreateDirectory(folder);
+            var bridge = App.Bridge;
+            foreach (var theme in new[] { ElementTheme.Light, ElementTheme.Dark })
+            {
+                window.RootElement.RequestedTheme = theme;
+                foreach (string page in MainWindow.Pages.Keys) await ShowAsync(window, page, folder, theme + "-" + page);
+            }
+            window.RootElement.RequestedTheme = ElementTheme.Light;
+
+            var size = window.AppWindow.Size;
+            double scale = window.RootElement.XamlRoot.RasterizationScale;
+            window.AppWindow.Resize(new((int)(MainWindow.MinimumWidth * scale), size.Height));
+            foreach (string page in MainWindow.Pages.Keys) await ShowAsync(window, page, folder, "Narrow-" + page);
+            window.AppWindow.Resize(size);
+
+            bridge.Change(x => x.Port = "COM10");
+            CheckSettingsFiles(bridge);
+            await Until(() => bridge.Status.View.NeedsPowerSync, "simulated input");
+            await Task.Delay(300);
+            bridge.Host.SynchronizeP0();
+            await Until(() => bridge.Status.View.PowerIndex == 0, "P0 synchronization");
+            Require(bridge.Connect(), "Hmmsim connection");
+            Controller.Move("P1");
+            await Until(() => bridge.Status.View.PowerIndex == 1, "P1");
+            Controller.Move("P2", "B3", "A");
+            await Until(() => bridge.Status.View.LastFrame.Contains("PowerNotch=2,BrakeNotch=3"), "Hmmsim frame");
+            await ShowAsync(window, "Drive", folder, "Connected-Hmmsim");
+            await ShowAsync(window, "Profiles", folder, "Connected-Profiles");
+            bridge.Disconnect();
+            await Until(() => !bridge.Status.Busy, "Hmmsim disconnection");
+
+            bridge.Change(x => x.Target = GameTarget.Jrets);
+            Controller.Move("B8");
+            await ShowAsync(window, "Drive", folder, "Idle-Jrets");
+            Require(bridge.Connect(), "JRETS connection");
+            await Until(() => bridge.Status.Connected, "virtual pad");
+            await Task.Delay(300);
+            Controller.Move("B8", "SELECT", "START");
+            await Until(() => bridge.Status.View.Synchronized, "JRETS synchronization");
+            Controller.Move("P1", "B8");
+            await Until(() => bridge.Status.View.OutputPower == "P1", "JRETS notch");
+            await ShowAsync(window, "Drive", folder, "Connected-Jrets");
+            bridge.Disconnect();
+            await Until(() => !bridge.Status.Busy, "JRETS disconnection");
+        }
+        catch (Exception e) { Failure ??= e.ToString(); }
+        if (Failure != null)
+        {
+            Console.Error.WriteLine(Failure);
+            if (folder != null) File.WriteAllText(Path.Combine(folder, "failure.txt"), Failure);
+        }
+        App.Bridge.Stop();
+        try { Directory.Delete(Temporary, true); }
+        catch (IOException) { }
+        Environment.Exit(Failure == null ? 0 : 1);
+    }
+
+    private static void CheckSettingsFiles(BridgeService bridge)
+    {
+        string exported = Path.Combine(Temporary, "exported.json"), other = Path.Combine(Temporary, "other.json"), saved = Path.Combine(Temporary, "settings.json");
+        bridge.Change(x => x.Interval = 90);
+        Require(bridge.Export(exported), "export");
+        new ButtonMapping { ["A"] = JretsAction.EbReset }.Save(other);
+        string before = File.ReadAllText(saved);
+        Require(!bridge.Import(other), "import of another file is refused");
+        Require(bridge.Settings.Interval == 90 && bridge.Settings.Port == "COM10" && File.ReadAllText(saved) == before, "settings kept after a refused import");
+        bridge.Change(x => x.Interval = 80);
+        Require(bridge.Import(exported), "import");
+        Require(bridge.Settings.Interval == 90 && File.ReadAllText(saved) == before, "imported settings");
+    }
+
+    private static void Require(bool condition, string description)
+    {
+        if (!condition) throw new InvalidOperationException("Smoke test failed: " + description);
+    }
+
+    private static async Task Until(Func<bool> condition, string description)
+    {
+        for (int i = 0; i < 100 && !condition(); i++) await Task.Delay(50);
+        Require(condition(), description);
+    }
+
+    private static async Task ShowAsync(MainWindow window, string page, string folder, string name)
+    {
+        window.Navigate(page);
+        await Task.Delay(folder == null ? 150 : 450);
+        if (folder == null) return;
+        var image = new RenderTargetBitmap();
+        await image.RenderAsync(window.RootElement);
+        byte[] pixels = (await image.GetPixelsAsync()).ToArray();
+        using var file = File.Create(Path.Combine(folder, name + ".png"));
+        var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, file.AsRandomAccessStream());
+        encoder.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore, (uint)image.PixelWidth, (uint)image.PixelHeight, 96, 96, pixels);
+        await encoder.FlushAsync();
+    }
+}
