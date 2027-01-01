@@ -135,6 +135,25 @@ public static class Tests
 			Feed(engine,Hid(0,0),ref now);Equal(9,engine.Output.Item2);
 			Feed(engine,Hid(0xF0,0),ref now);Equal(9,engine.Output.Item2);
 		});
+		Check("HID lost controller forgets the handles and buttons",()=>{
+			var mapped=new Settings().Profiles[1];
+			mapped.Mappings["A"]=new Mapping{Key="Klaxon",Mode="Pulse"};mapped.Mappings["B"]=new Mapping{Key="HLpS",Mode="Toggle"};
+			var engine=new Engine(calibration,mapped,50);long now=0;var none=new Dictionary<string,string>();
+			engine.SynchronizeP0(Hid(0xB0,0),now);Feed(engine,Hid(0xB1,255),ref now);Equal(1m,engine.Output.Item1);
+			engine.Detach(now,true);
+			Equal("Klaxon=Off,HLpS=Off,PowerNotch=0,BrakeNotch=9;",engine.Frame(none));
+			// The brake returns between two notches, so its position is unknown.
+			Feed(engine,Hid(0xC0,0),ref now);Equal(null,engine.Frame(none));
+			foreach(string name in new[]{"A","B"})
+			{
+				Feed(engine,Snapshot.FromHid(BitConverter.GetBytes(Hid(0xC0,0).Pattern^calibration.Samples[name]^calibration.Neutral.Value)),ref now);
+				Feed(engine,Hid(0xC0,0),ref now);
+			}
+			engine.SynchronizeP0(Hid(0xC0,0),now);
+			Feed(engine,Hid(0x50,0),ref now);Equal(null,engine.StableBrake);Equal(null,engine.Frame(none));
+			Feed(engine,Hid(0x90,0),ref now);Equal("Klaxon=Off,HLpS=Off,PowerNotch=0,BrakeNotch=8;",engine.Frame(none));
+			engine.Detach(now,false);Equal(null,engine.Frame(none));
+		});
 		Check("HID reconnect requires new synchronization",()=>{
 			var engine=new Engine(calibration,profile,50);long now=0;
 			engine.SynchronizeP0(Hid(0xB0,0),now);Feed(engine,Hid(0xB0,0),ref now);

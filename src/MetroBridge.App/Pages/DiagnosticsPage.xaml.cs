@@ -29,7 +29,7 @@ public sealed partial class DiagnosticsPage : Page
     {
         if (!IsLoaded) return;
         var status = bridge.Status;
-        RawText.Text = status.InputPresent ? status.Raw : string.IsNullOrEmpty(status.InputError) ? "입력 없음" : status.InputError;
+        RawText.Text = status.Raw.Length > 0 ? status.Raw : string.IsNullOrEmpty(status.InputError) ? "입력 없음" : status.InputError;
         SendButton.IsEnabled = status.Connected && status.Target == GameTarget.Hmmsim;
         // Leave the text alone while the user is selecting from it.
         if (!logChanged || LogBox.SelectionLength > 0) return;

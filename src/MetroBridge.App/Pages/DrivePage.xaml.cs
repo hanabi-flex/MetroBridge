@@ -87,6 +87,9 @@ public sealed partial class DrivePage : Page
         if (!status.Busy) return ("연결 안 됨", "컨트롤러 입력은 연결하지 않아도 확인할 수 있습니다.");
         if (!status.Requested) return ("연결 해제 중", bridge.Settings.Port);
         if (!status.Connected) return ("연결 시도 중", bridge.Settings.Port + " 포트를 여는 중입니다.");
+        if (!status.InputPresent) return ("컨트롤러 대기", status.View.OutputBrake != null
+            ? "컨트롤러가 분리되어 비상제동을 송신합니다. 다시 연결한 뒤 실제 P0에서 동기화하세요."
+            : "컨트롤러를 연결하고 입력이 안정되기를 기다리세요.");
         if (status.View.OutputPower == null) return ("송신 대기", status.View.NeedsPowerSync ? "역행 핸들을 실제 P0에 놓고 P0 동기화를 누르세요." : "컨트롤러 입력이 안정되기를 기다립니다.");
         return ("Hmmsim Metro로 송신 중", bridge.Settings.Port + " · " + bridge.Settings.ProfileName);
     }

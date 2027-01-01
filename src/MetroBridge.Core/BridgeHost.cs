@@ -15,6 +15,8 @@ namespace MetroBridge
     {
         private const int StableMs = 200;
         private const int DiscoveryMs = 1000;
+        // The adapter sends false positions for up to 40 ms after the controller is plugged in.
+        private const int SettleMs = 500;
         private readonly object gate = new object();
         private readonly Stopwatch clock = Stopwatch.StartNew();
         private readonly ConcurrentQueue<BridgeEvent> events = new ConcurrentQueue<BridgeEvent>();
@@ -30,7 +32,8 @@ namespace MetroBridge
         private IController selected, latestDevice;
         private Snapshot latest;
         private ulong latestPattern;
-        private long stableSince;
+        private long stableSince, attachedSince = -1;
+        private bool ready;
         private ulong? syncPattern;
         private string inputError = "", manualFrame;
         private Dictionary<string, string> switches = new Dictionary<string, string>();
@@ -66,7 +69,7 @@ namespace MetroBridge
                 lock (gate)
                     return new BridgeStatus
                     {
-                        Target = settings.Target, Requested = requested, Connected = connected, Busy = Active, InputPresent = latest != null,
+                        Target = settings.Target, Requested = requested, Connected = connected, Busy = Active, InputPresent = ready,
                         InputError = inputError, Raw = latest?.ToString() ?? "", View = view
                     };
             }
@@ -94,6 +97,7 @@ namespace MetroBridge
                 // The next device scan applies the imported device choice.
                 selected = null;
                 latest = null;
+                ready = false;
                 view = LinkView.Empty;
             }
             RefreshDevices();
@@ -153,7 +157,7 @@ namespace MetroBridge
         {
             lock (gate)
             {
-                if (latest == null || selected == null || latestDevice != selected || Now - stableSince < StableMs)
+                if (!ready || selected == null || latestDevice != selected || Now - stableSince < StableMs)
                     throw new InvalidOperationException("P0에 고정한 후 다시 동기화하세요.");
                 settings.Calibration.Validate();
                 if (settings.Calibration.Decode(latest.Pattern, Calibration.Power) != "P0/P4")
@@ -167,7 +171,7 @@ namespace MetroBridge
         {
             lock (gate)
             {
-                if (latest == null || selected == null || latestDevice != selected || Now - stableSince < Math.Max(StableMs, settings.Filter))
+                if (!ready || selected == null || latestDevice != selected || Now - stableSince < Math.Max(StableMs, settings.Filter))
                     throw new InvalidOperationException("입력이 안정된 후 다시 등록하세요.");
                 device = selected.Identity;
                 return latest.Pattern;
@@ -193,6 +197,10 @@ namespace MetroBridge
         }
 
         internal long Now => clock.ElapsedMilliseconds;
+        // Worker thread only: whether the last snapshot describes the handles.
+        internal bool Ready => ready;
+        // Worker thread only: the controller was lost and the handle position has not been confirmed since.
+        internal bool ControllerLost { get; set; }
         internal bool Wanted { get { lock (gate) return requested && !closing; } }
         internal bool Connected
         {
@@ -224,6 +232,7 @@ namespace MetroBridge
             selected = device;
             latest = null;
             latestDevice = null;
+            ready = false;
             syncPattern = null;
             ApplyMeasured();
         }
@@ -282,20 +291,39 @@ namespace MetroBridge
                 var snapshot = device?.Read();
                 lock (gate)
                 {
-                    if (selected != device) return null;
+                    if (selected != device) { attachedSince = -1; return null; }
                     if (snapshot == null || latest == null || latestPattern != snapshot.Pattern) stableSince = Now;
                     latest = snapshot;
                     latestDevice = device;
                     if (snapshot != null) latestPattern = snapshot.Pattern;
-                    inputError = "";
+                    Settle(snapshot);
                 }
                 return snapshot;
             }
             catch (Exception e)
             {
-                lock (gate) { latest = null; inputError = e.Message; }
+                lock (gate) { latest = null; ready = false; attachedSince = -1; ControllerLost = true; inputError = e.Message; }
                 return null;
             }
+        }
+
+        // Called with the gate held. The adapter stays readable when only the controller is unplugged.
+        private void Settle(Snapshot snapshot)
+        {
+            inputError = "";
+            if (snapshot != null && snapshot.ControllerAttached)
+            {
+                if (attachedSince < 0) attachedSince = Now;
+                ready = Now - attachedSince >= SettleMs;
+                if (!ready) inputError = "컨트롤러 입력이 안정되기를 기다립니다.";
+                return;
+            }
+            if (ready && snapshot != null) LogFailure("컨트롤러 분리: 다시 연결한 뒤 실제 P0에서 동기화하세요.");
+            attachedSince = -1;
+            ready = false;
+            if (snapshot == null) return;
+            ControllerLost = true;
+            inputError = "USB 변환기에 컨트롤러가 연결되지 않았습니다.";
         }
 
         private void Work()
@@ -313,6 +341,7 @@ namespace MetroBridge
                     {
                         active?.Dispose();
                         active = device;
+                        lock (gate) { attachedSince = -1; ready = false; }
                     }
                     var snapshot = Read(device);
                     var target = request.Target == GameTarget.Jrets ? jrets : hmmsim;

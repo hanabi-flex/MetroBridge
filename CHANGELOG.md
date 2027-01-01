@@ -9,6 +9,7 @@
 - v0.2.0의 `settings.json`과 `jrets-buttons.json`을 그대로 사용한다.
 - 프로그램은 하나만 실행된다. 게임을 바꾸면 Hmmsim의 P0을 다시 동기화해야 한다.
 - `Jrets211Bridge.exe`, `Jrets211Settings.cmd`, `HidProbe.exe`와 `build-jrets.ps1`을 없앴다. 원시 입력 확인은 `MetroBridge.Tests.exe probe`로 한다.
+- 컨트롤러를 뽑았다 다시 꽂을 때 실제 P0을 P4로 판별해 역행을 송신하던 문제를 고쳤다. 컨트롤러가 빠지면 비상제동을 송신하고, 다시 꽂은 뒤에는 P0을 다시 동기화해야 한다.
 - 실제 컨트롤러로 Hmmsim Metro와 JRETS 211계 연결을 확인했다.
 - HidHide를 쓴다면 새 `MetroBridge.exe` 경로를 허용 목록에 추가해야 한다.
 

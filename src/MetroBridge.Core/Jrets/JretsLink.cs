@@ -48,6 +48,11 @@ namespace MetroBridge.Jrets
                 return;
             }
             waitingForInput = false;
+            if (!host.Ready)
+            {
+                StopForLostController();
+                return;
+            }
             if (engine == null || calibration.Device != device.Identity)
             {
                 calibration = Calibration.MeasuredHid(device.Identity);
@@ -60,6 +65,24 @@ namespace MetroBridge.Jrets
             engine.Update(snapshot, now);
             if (pad != null) Drive(snapshot, now);
             Publish(snapshot);
+        }
+
+        // Applies the emergency brake once if the notches were synchronized, then requires a new synchronization.
+        private void StopForLostController()
+        {
+            engine = null;
+            if (pad != null)
+            {
+                foreground = gameForeground();
+                if (lastHeld != JretsAction.None)
+                {
+                    pad.Send(NotchCommand.None);
+                    lastHeld = JretsAction.None;
+                }
+                if (controller.Synchronized && foreground) sender.Advance(pad, 0, NotchController.EmergencyBrake);
+                if (!foreground || controller.Brake == NotchController.EmergencyBrake) Desynchronize("컨트롤러 분리");
+            }
+            View = LinkView.Empty with { Synchronized = controller.Synchronized, GameForeground = pad != null && foreground };
         }
 
         private void Open(LinkRequest request)
@@ -119,6 +142,7 @@ namespace MetroBridge.Jrets
             if (engine.RawPower == "P0/P4" && engine.Brake == engine.StableBrake && brake >= 0)
             {
                 engine.SynchronizeP0(snapshot, now);
+                host.ControllerLost = false;
                 controller.Synchronize(NotchController.MapBrake(brake));
                 sender.Hold(now);
                 host.Log("동기화: P0 / " + NotchController.BrakeName(controller.Brake));
@@ -146,7 +170,7 @@ namespace MetroBridge.Jrets
             bool measured = Array.IndexOf(Calibration.Brake, engine.Brake) >= 0;
             View = new LinkView
             {
-                Power = engine.Power ?? (engine.NeedsPowerSync ? "P0/P4" : null),
+                Power = engine.Power ?? (engine.RawPower == "P0/P4" ? "P0/P4" : null),
                 Brake = engine.Brake,
                 PowerIndex = Array.IndexOf(Calibration.Power, engine.Power),
                 BrakeIndex = Array.IndexOf(Calibration.Brake, measured ? engine.Brake : engine.StableBrake),

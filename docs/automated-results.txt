@@ -20,12 +20,17 @@ PASS HID rapid P2 gap uses prior movement direction
 PASS HID one-report bounce and rapid observed transitions
 PASS HID transitional report does not extend output dwell
 PASS HID brake intermediate and EB hold
+PASS HID lost controller forgets the handles and buttons
 PASS HID reconnect requires new synchronization
 PASS JRETS 35 button assignments, pulses, chord and settings
 PASS JRETS physical decoding and 600 notch targets
 PASS host Hmmsim frames, manual frame and disconnect notch
 PASS host Hmmsim input loss without reconnect
 PASS host Hmmsim reconnect blocks frames until P0 is synchronized
+PASS host Hmmsim controller unplugged from the adapter
+PASS host Hmmsim brakes after a lost controller even if the output was suspended
+PASS host JRETS controller unplugged from the adapter
+PASS host ignores false positions after the controller is plugged in at launch
 PASS host Hmmsim port failure and retry
 PASS host target switch is blocked while connected
 PASS host stays busy until a cancelled connection has closed
@@ -37,4 +42,4 @@ PASS host JRETS keeps the pad when the controller moves to another port
 PASS host JRETS waits for a controller and reports driver failure
 PASS settings from v0.2.0 load with both games' data
 PASS event log rotation
-PASS=39 FAIL=0
+PASS=44 FAIL=0

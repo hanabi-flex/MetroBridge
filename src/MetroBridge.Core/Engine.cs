@@ -51,15 +51,17 @@ namespace MetroBridge
 		private readonly Calibration calibration;
 		private readonly Profile profile;
 		private readonly int delay;
-		private readonly Stable<string> power = new Stable<string>(), brake = new Stable<string>();
-		private readonly PowerHistory history=new PowerHistory();
+		private Stable<string> power = new Stable<string>(), brake = new Stable<string>();
+		private PowerHistory history=new PowerHistory();
 		private readonly Dictionary<string,Stable<bool>> stableButtons = new Dictionary<string,Stable<bool>>();
 		private readonly Dictionary<string,ButtonState> buttons = new Dictionary<string,ButtonState>();
 		public string Power, Brake, StableBrake, RawPower;
 		public string StablePower { get { return power.Value; } }
 		public Tuple<decimal,int> Output;
 		public bool Valid;
-		public bool NeedsPowerSync { get {return calibration.HidLeftPriority && RawPower=="P0/P4" && Power==null;} }
+		// Set when the controller was lost. Blocks the output until P0 is synchronized, whatever position is read.
+		private bool synchronizationRequired;
+		public bool NeedsPowerSync { get {return synchronizationRequired || calibration.HidLeftPriority && RawPower=="P0/P4" && Power==null;} }
 		public Engine(Calibration calibration,Profile profile,int delay)
 		{
 			calibration.Validate();
@@ -78,6 +80,26 @@ namespace MetroBridge
 			if(!calibration.HidLeftPriority) throw new InvalidOperationException("이 장치는 P0 보정을 지원하지 않습니다.");
 			history.SynchronizeP0(calibration.Decode(snapshot.Pattern,Calibration.Power));
 			power.Update("P0",now,0);
+			synchronizationRequired=false;
+		}
+		// The controller is gone, so nothing known about the handles may be used again. With emergency set,
+		// the output is the emergency brake with released buttons until the controller returns.
+		public void Detach(long now,bool emergency)
+		{
+			history=new PowerHistory();
+			power=new Stable<string>();
+			brake=new Stable<string>();
+			synchronizationRequired=calibration.HidLeftPriority;
+			RawPower=Power=Brake=StableBrake=null;
+			Valid=emergency;
+			Output=emergency?profile.Convert("P0","EB"):null;
+			foreach(string name in Calibration.Buttons)
+			{
+				if(!stableButtons[name].Ready) continue;
+				stableButtons[name].Update(false,now,0);
+				buttons[name].Update(false);
+			}
+			DiscardPendingPulses();
 		}
 		public void Update(Snapshot snapshot,long now)
 		{
@@ -97,13 +119,15 @@ namespace MetroBridge
 			else brake.Update(Brake,now,delay);
 			StableBrake=brake.Value;
 			Valid=power.Ready && brake.Ready && power.Value!=null && brake.Value!=null &&
-				(!calibration.HidLeftPriority || Power!=null);
+				(!calibration.HidLeftPriority || Power!=null) && !synchronizationRequired;
 			Output=Valid ? profile.Convert(power.Value,brake.Value) : null;
 			foreach (string name in Calibration.Buttons)
 			{
 				var filter=stableButtons[name];
 				filter.Update(calibration.Pressed(snapshot.Pattern,name),now,delay);
-				if (filter.Ready) buttons[name].Update(filter.Value);
+				if (!filter.Ready) continue;
+				if (synchronizationRequired) buttons[name].Follow(filter.Value);
+				else buttons[name].Update(filter.Value);
 			}
 		}
 		public void DiscardPendingPulses()

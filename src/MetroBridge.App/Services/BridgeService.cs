@@ -153,7 +153,7 @@ public sealed class BridgeService
         DrainEvents();
         if (Status.Target == GameTarget.Hmmsim)
         {
-            string record = (Status.InputPresent ? Status.Raw : Status.InputError) + " | " + (Status.View.Power ?? "-") + " / " + (Status.View.Brake ?? "-") + " | " + Status.View.LastFrame;
+            string record = (Status.Raw.Length > 0 ? Status.Raw : Status.InputError) + " | " + (Status.View.Power ?? "-") + " / " + (Status.View.Brake ?? "-") + " | " + Status.View.LastFrame;
             if (record != lastRecord)
             {
                 Log.Append(record);

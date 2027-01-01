@@ -31,6 +31,7 @@ namespace MetroBridge
         public bool Connected { get; init; }
         // True until the worker has closed everything the connection opened.
         public bool Busy { get; init; }
+        // True while the controller itself is attached and its reports have settled.
         public bool InputPresent { get; init; }
         public string InputError { get; init; } = "";
         public string Raw { get; init; } = "";
@@ -56,7 +57,8 @@ namespace MetroBridge
     internal interface IGameLink
     {
         LinkView View { get; }
-        // A null snapshot means that the controller could not be read.
+        // A null snapshot means that the adapter could not be read. While the host reports that the
+        // controller is not ready, the snapshot does not describe the handles and must not be decoded.
         void Step(IController device, Snapshot snapshot, LinkRequest request);
         void Fail(Exception error, LinkRequest request);
         void Close(LinkRequest request);

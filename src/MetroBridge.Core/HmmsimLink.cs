@@ -16,6 +16,8 @@ namespace MetroBridge
         private int activeDelay = -1;
         private IOutput serial;
         private long nextSend, retry;
+        // A notch was sent through the open port, so the game keeps it until another one arrives.
+        private bool notchSent;
         private string lastFrame = "";
         public LinkView View { get; private set; } = LinkView.Empty;
 
@@ -44,6 +46,7 @@ namespace MetroBridge
                 serial = open(request.Port);
                 engine.DiscardPendingPulses();
                 nextSend = 0;
+                notchSent = false;
                 host.Connected = true;
                 host.Log("시리얼 연결: " + request.Port);
             }
@@ -52,6 +55,7 @@ namespace MetroBridge
             if (frame != null)
             {
                 serial.Write(frame);
+                notchSent = true;
                 lastFrame = frame;
                 View = View with { LastFrame = frame };
             }
@@ -74,6 +78,23 @@ namespace MetroBridge
                 activeCalibration = request.Calibration;
                 activeProfile = request.Profile;
                 activeDelay = request.Filter;
+                if (host.ControllerLost) engine.Detach(host.Now, false);
+            }
+            if (!host.Ready)
+            {
+                if (request.Sync.HasValue) host.LogFailure("동기화 중 입력이 변경되었습니다.");
+                if (host.ControllerLost)
+                {
+                    // Send the emergency brake at once; it is repeated until the controller returns.
+                    if (engine.Brake != null) nextSend = 0;
+                    engine.Detach(host.Now, serial != null && notchSent);
+                }
+                View = new LinkView
+                {
+                    OutputPower = Text(engine.Output?.Item1), OutputBrake = Text(engine.Output?.Item2),
+                    NeedsPowerSync = engine.NeedsPowerSync, LastFrame = lastFrame
+                };
+                return;
             }
             if (request.Sync.HasValue)
             {
@@ -81,6 +102,7 @@ namespace MetroBridge
                 {
                     if (request.Sync.Value != snapshot.Pattern) throw new InvalidOperationException("동기화 중 입력이 변경되었습니다.");
                     engine.SynchronizeP0(snapshot, host.Now);
+                    host.ControllerLost = false;
                     host.Log("P0 동기화 완료");
                 }
                 catch (InvalidOperationException e) { host.LogFailure(e.Message); }
@@ -88,17 +110,19 @@ namespace MetroBridge
             engine.Update(snapshot, host.Now);
             View = new LinkView
             {
-                Power = engine.Power ?? (engine.NeedsPowerSync ? "P0/P4" : null),
+                Power = engine.Power ?? (engine.RawPower == "P0/P4" ? "P0/P4" : null),
                 Brake = engine.Brake,
                 PowerIndex = Array.IndexOf(Calibration.Power, engine.Power),
                 BrakeIndex = Array.IndexOf(Calibration.Brake, Array.IndexOf(Calibration.Brake, engine.Brake) >= 0 ? engine.Brake : engine.StableBrake),
-                OutputPower = engine.Output?.Item1.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                OutputBrake = engine.Output?.Item2.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                OutputPower = Text(engine.Output?.Item1),
+                OutputBrake = Text(engine.Output?.Item2),
                 Pressed = Calibration.Buttons.Where(name => request.Calibration.Pressed(snapshot.Pattern, name)).ToArray(),
                 NeedsPowerSync = engine.NeedsPowerSync,
                 LastFrame = lastFrame
             };
         }
+
+        private static string Text(IFormattable value) { return value?.ToString(null, System.Globalization.CultureInfo.InvariantCulture); }
 
         public void Fail(Exception error, LinkRequest request)
         {

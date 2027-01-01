@@ -19,6 +19,7 @@ internal static class BridgeHostTests
         {
             Thread.Sleep(2);
             if (rig.Present != Identity) throw new IOException("Simulated disconnect");
+            lock (rig.Played) if (rig.Played.Count > 0) return Snapshot.FromHid(rig.Played.Dequeue());
             return Snapshot.FromHid(BitConverter.GetBytes(Interlocked.Read(ref rig.Pattern)));
         }
         public void Dispose() { }
@@ -57,6 +58,8 @@ internal static class BridgeHostTests
         public static readonly Calibration Measured = Calibration.MeasuredHid("one");
         public volatile string Present = "one";
         public long Pattern = (long)Measured.Samples["P0"];
+        // Reports returned once, before Pattern applies again.
+        public readonly Queue<byte[]> Played = new Queue<byte[]>();
         public readonly List<string> Frames = new List<string>();
         public readonly List<NotchCommand> Sent = new List<NotchCommand>();
         public JretsAction Actions;
@@ -99,6 +102,19 @@ internal static class BridgeHostTests
             ulong neutral = Measured.Neutral.Value, value = neutral;
             foreach (string position in positions) value ^= Measured.Samples[position] ^ neutral;
             Interlocked.Exchange(ref Pattern, (long)value);
+        }
+
+        // The reports measured while the controller was unplugged from the adapter and plugged in again
+        // with both handles at rest (measurements/hid-reattach.md). The third line is identical to P3.
+        public void Reattach(int absentReports = 60)
+        {
+            Move("P0");
+            lock (Played)
+                foreach (var (report, count) in new[]
+                {
+                    ("00-00-F0-7F-7F-7F-7F-FF", absentReports), ("00-F0-F0-7F-00-7F-7F-41", 2), ("00-B1-F0-00-00-7F-7F-41", 2)
+                })
+                    for (int i = 0; i < count; i++) Played.Enqueue(report.Split('-').Select(x => Convert.ToByte(x, 16)).ToArray());
         }
 
         public string LastFrame { get { lock (Frames) return Frames.LastOrDefault(); } }
@@ -194,6 +210,85 @@ internal static class BridgeHostTests
             True(rig.LastFrame == null, "no frame before synchronization");
             SynchronizeHmmsim(rig);
             Wait(() => rig.LastFrame != null, "frame after synchronization");
+        },
+        ["host Hmmsim controller unplugged from the adapter"] = () =>
+        {
+            // One report is the shortest dropout that was measured.
+            foreach (int absent in new[] { 60, 1 })
+            {
+                using var rig = new Rig(GameTarget.Hmmsim);
+                rig.Host.Change(s => s.Profiles.First(x => x.Name == s.ProfileName).Mappings["A"] = new Mapping { Key = "Klaxon" });
+                SynchronizeHmmsim(rig);
+                rig.Host.Connect();
+                rig.Move("P1", "A");
+                Wait(() => rig.LastFrame == "Klaxon=On,PowerNotch=1,BrakeNotch=0;", "P1 with horn");
+                lock (rig.Frames) rig.Frames.Clear();
+                rig.Reattach(absent);
+                Wait(() => rig.LastFrame != null && rig.LastFrame.Contains("BrakeNotch=9"), "emergency brake");
+                Throws<InvalidOperationException>(() => rig.Host.SynchronizeP0());
+                Wait(() => rig.Host.Status.InputPresent, "controller settled");
+                Thread.Sleep(300);
+                lock (rig.Frames) True(rig.Frames.All(x => x == "Klaxon=Off,PowerNotch=0,BrakeNotch=9;" || x == "Klaxon=On,PowerNotch=1,BrakeNotch=0;" ), "frames " + string.Join(" ", rig.Frames));
+                True(rig.LastFrame == "Klaxon=Off,PowerNotch=0,BrakeNotch=9;", "emergency brake is the last frame");
+                True(rig.Host.Status.Connected && rig.SerialClosed == 0 && rig.Host.Status.View.NeedsPowerSync, "port kept and synchronization required");
+                // A position that can be told apart is not enough either.
+                rig.Move("P2");
+                Wait(() => rig.Host.Status.View.PowerIndex == 2, "P2 shown");
+                Thread.Sleep(200);
+                True(rig.Host.Status.View.NeedsPowerSync && rig.LastFrame.Contains("BrakeNotch=9"), "no output at P2");
+                // Nor is a profile or filter change, which rebuilds the decoder.
+                rig.Host.Disconnect();
+                Wait(() => !rig.Host.Status.Busy, "disconnected");
+                rig.Host.Change(s => s.Filter = 40);
+                lock (rig.Frames) rig.Frames.Clear();
+                rig.Host.Connect();
+                Wait(() => rig.Host.Status.Connected, "connected again");
+                Thread.Sleep(200);
+                True(rig.LastFrame == null, "still blocked after a settings change");
+                rig.Move("P0");
+                Wait(() => rig.Host.Status.View.Power == "P0/P4", "back at P0");
+                Wait(() => { try { rig.Host.SynchronizeP0(); return true; } catch (InvalidOperationException) { return false; } }, "stable P0");
+                Wait(() => rig.LastFrame == "Klaxon=Off,PowerNotch=0,BrakeNotch=0;", "output after synchronization");
+            }
+        },
+        ["host Hmmsim brakes after a lost controller even if the output was suspended"] = () =>
+        {
+            using var rig = new Rig(GameTarget.Hmmsim);
+            rig.Move("P2");
+            Wait(() => rig.Host.Status.View.PowerIndex == 2, "P2 without synchronization");
+            rig.Host.Connect();
+            Wait(() => rig.LastFrame == "PowerNotch=2,BrakeNotch=0;", "traction");
+            rig.Move("P0");
+            Wait(() => rig.Host.Status.View.NeedsPowerSync, "position unknown");
+            rig.Reattach();
+            Wait(() => rig.LastFrame == "PowerNotch=0,BrakeNotch=9;", "emergency brake");
+        },
+        ["host JRETS controller unplugged from the adapter"] = () =>
+        {
+            using var rig = new Rig(GameTarget.Jrets);
+            rig.Host.SetButtons(new ButtonMapping { ["A"] = JretsAction.AirHorn });
+            rig.Host.Connect();
+            SynchronizeJrets(rig, "B2");
+            rig.Move("P1", "B2", "A");
+            Wait(() => rig.Host.Status.View.OutputPower == "P1" && rig.Last.Item2 == JretsAction.AirHorn, "P1 with horn");
+            lock (rig.Sent) rig.Sent.Clear();
+            rig.Reattach();
+            Wait(() => !rig.Host.Status.View.Synchronized && !rig.Host.Status.InputPresent, "synchronization released");
+            Wait(() => rig.Host.Status.InputPresent, "controller settled");
+            Thread.Sleep(500);
+            True(rig.Commands.SequenceEqual(new[] { NotchCommand.BrakeEmergency }), "commands " + string.Join(",", rig.Commands));
+            lock (rig.Sent) True(rig.Last.Item1 == NotchCommand.None && rig.Last.Item2 == JretsAction.None, "buttons released");
+            True(rig.Host.Status.Connected && rig.PadClosed == 0 && !rig.Host.Status.View.Synchronized, "pad kept");
+            SynchronizeJrets(rig, "B2");
+            True(rig.Commands.Length == 1 && rig.Host.Status.View.OutputPower == "N", "no command at the new synchronized position");
+        },
+        ["host ignores false positions after the controller is plugged in at launch"] = () =>
+        {
+            using var rig = new Rig(GameTarget.Hmmsim);
+            rig.Reattach(5);
+            Wait(() => rig.Host.Status.InputPresent, "controller settled");
+            Thread.Sleep(100);
+            True(rig.Host.Status.View.Power == "P0/P4" && rig.Host.Status.View.NeedsPowerSync, "position unknown, not " + rig.Host.Status.View.Power);
         },
         ["host Hmmsim port failure and retry"] = () =>
         {

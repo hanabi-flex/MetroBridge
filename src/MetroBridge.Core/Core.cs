@@ -22,6 +22,8 @@ namespace MetroBridge
 			buttons|=(uint)((report[2]&1)<<4);
 			return new Snapshot {HidReport=(byte[])report.Clone(), Buttons=buttons,Pov=65535,Axes=new uint[]{report[3],report[4],report[5],report[6]}};
 		}
+		// With nothing plugged in, the adapter reports 7F or FF here. The measured controller always reports 00.
+		public bool ControllerAttached { get { return HidReport==null || HidReport[4]==0; } }
 		public ulong Pattern
 		{
 			get
@@ -291,6 +293,8 @@ namespace MetroBridge
 			if (pressed && !previous) { toggled = !toggled; pending = true; }
 			previous = pressed;
 		}
+		// Keeps track of the button while the output is blocked, without counting a press.
+		public void Follow(bool pressed) { previous = pressed; }
 		public void DiscardPulse() { pending=false; }
 		public string Send(Mapping map)
 		{
