@@ -1,0 +1,8 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+  </Configurations>
+  <Project Path="src/MetroBridge.Core/MetroBridge.Core.csproj" />
+  <Project Path="src/MetroBridge.App/MetroBridge.App.csproj" />
+  <Project Path="tests/MetroBridge.Tests/MetroBridge.Tests.csproj" />
+</Solution>

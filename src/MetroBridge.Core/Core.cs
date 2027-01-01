@@ -52,6 +52,10 @@ namespace MetroBridge
 	{
 		Snapshot Read();
 	}
+	public interface IController : IInput, IDisposable
+	{
+		string Identity { get; }
+	}
 	public interface IOutput : IDisposable
 	{
 		void Write(string message);
@@ -199,6 +203,7 @@ namespace MetroBridge
 			return Tuple.Create(Single && b != 0 ? 0m : Power[p], Brake[b]);
 		}
 	}
+	public enum GameTarget { Hmmsim, Jrets }
 	public class Settings
 	{
 		public Calibration Calibration = new Calibration();
@@ -207,6 +212,7 @@ namespace MetroBridge
 			new Profile {Name="투핸들 소수점 (실기 검증 필요)",Fractional=true,Power=new decimal[]{0,1,1.8m,2.5m,3.3m,4}},
 			new Profile {Name="원핸들 정수",Single=true}
 		};
+		public GameTarget Target;
 		public string Device = "", Port = "", ProfileName = "투핸들 정수";
 		public int Interval = 100, Filter = 50;
 		public bool AutoConnect, Reconnect, SendOnDisconnect;
@@ -216,7 +222,7 @@ namespace MetroBridge
 		{
 			if (Calibration == null || Profiles == null || Profiles.Count == 0 || Profiles.Select(x => x.Name).Distinct().Count() != Profiles.Count ||
 				!Profiles.Any(x => x.Name == ProfileName) || Interval < 50 || Interval > 100 || Filter < 0 || Filter > 1000 ||
-				DisconnectPower < 0 || DisconnectPower > 4 || DisconnectBrake < 0 || DisconnectBrake > 9)
+				!Enum.IsDefined(Target) || DisconnectPower < 0 || DisconnectPower > 4 || DisconnectBrake < 0 || DisconnectBrake > 9)
 				throw new InvalidOperationException("설정 범위가 잘못되었습니다.");
 			foreach (var profile in Profiles) profile.Validate();
 		}

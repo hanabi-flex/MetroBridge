@@ -31,7 +31,7 @@ public static class HidProbe
 	[DllImport("hid.dll",SetLastError=true)] private static extern bool HidD_GetPreparsedData(SafeFileHandle handle,out IntPtr data);
 	[DllImport("hid.dll")] private static extern bool HidD_FreePreparsedData(IntPtr data);
 	[DllImport("hid.dll")] private static extern int HidP_GetCaps(IntPtr data,out Caps caps);
-	public static int Main(string[] args)
+	public static int Run(string[] args)
 	{
 		string match=args.Length>0?args[0]:"vid_0925&pid_8888";
 		int samples=args.Length>1?Int32.Parse(args[1]):10;

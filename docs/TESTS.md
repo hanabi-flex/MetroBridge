@@ -1,6 +1,6 @@
 # 시험 계획과 결과
 
-상태: PASS / FAIL / BLOCKED / NOT TESTED. 자동 결과 상세는 automated-results.txt 참고.
+상태: PASS / FAIL / BLOCKED / NOT TESTED. 자동 결과 상세는 automated-results.txt 참고. 실기 시험(H로 시작하는 항목)은 v0.2.0 이하의 프로그램에서 수행했다.
 
 | ID | 테스트 | 상태 |
 |---|---|---|
@@ -18,7 +18,11 @@
 | A12 | 가상 입력 및 수신 드라이버 시나리오 | PASS |
 | A13 | 가상 송신 오류 및 엔진 재생성 | PASS |
 | A14 | POV 방향과 디지털 버튼 조합 검사 | PASS |
-| A15 | Windows GUI 실행 및 자동 종료 smoke 검사 (숨김) | PASS |
+| A15 | GUI 시험: 가상 장치로 모든 화면, 두 게임 연결과 밝은/어두운 테마 확인 (`MetroBridge.exe --smoke`) | PASS |
+| A16 | JRETS 버튼 35개 지정, 물리 디코딩과 노치 600개 전환 | PASS |
+| A17 | 통합 작업 스레드: Hmmsim 프레임, 입력 상실, 재연결, 포트 오류 | PASS |
+| A18 | 통합 작업 스레드: JRETS 동기화, EB, 포커스 상실, USB 포트 변경, 드라이버 오류 | PASS |
+| A19 | 연결 중이거나 연결을 여는 중 게임 전환 차단, 게임 전환 후 P0 재동기화 요구, 등록한 패턴 유지, v0.2.0 설정 호환, 기록 파일 순환 | PASS |
 | H01 | 실제 USB 변환기 및 정규 패턴 확인 | PASS (P0/P4 중복 및 이력 보정 확인) |
 | H02 | 실제 장치 탈착 및 재연결 | PASS (HID 입력, GUI, P0 재동기화) |
 | H03 | 가상 COM 쌍으로 양쪽 프로세스 연결 | PASS (COM10/COM11, 5개 프레임 일치) |
@@ -77,3 +81,14 @@ COM10↔COM11 송수신 및 311025 차량의 소수점 역행, 제동, EB, 취�
 | H22 | 주행 중 SELECT 교직절환 및 START 회생제동차단 | NOT TESTED (정차 상태 PASS) |
 
 [실제 버튼 및 주행 검증 상세](../measurements/hmmsim-button-driving-results.md).
+
+## v0.3.0 통합 프로그램 실기 시험
+
+| ID | 항목 | 상태 |
+|---|---|---|
+| U01 | 실제 SLPH-00051 입력, 탈착 및 재연결 | NOT TESTED |
+| U02 | SerialLoom COM 쌍과 Hmmsim Metro 연동 | NOT TESTED |
+| U03 | 관리자 권한 재시작과 실제 가상 Xbox 컨트롤러 생성·제거 | NOT TESTED |
+| U04 | JRETS 211계 동기화, 노치, 버튼 및 포커스 상실 | NOT TESTED |
+| U05 | 두 게임을 번갈아 연결 | NOT TESTED |
+| U06 | 설정 내보내기·가져오기 파일 선택 창 | NOT TESTED |

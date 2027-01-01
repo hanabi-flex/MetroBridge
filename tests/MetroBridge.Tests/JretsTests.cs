@@ -5,14 +5,14 @@ using HIDMaestro;
 
 namespace MetroBridge.Jrets
 {
-    internal static class ButtonMappingTests
+    internal static class JretsTests
     {
         private static void Check(bool result, string description)
         {
             if (!result) throw new InvalidOperationException("FAIL JRETS button mapping: " + description);
         }
 
-        public static void Run()
+        public static void Buttons()
         {
             var calibration = Calibration.MeasuredHid("test");
             var mapping = new ButtonMapping();
@@ -107,7 +107,64 @@ namespace MetroBridge.Jrets
             Check(electronic.Axes.SequenceEqual(HMGamepadStateHelpers.StandardAxes(profile, leftTrigger: 0.5f)), "half left trigger");
             Check(all.Axes.SequenceEqual(HMGamepadStateHelpers.StandardAxes(profile, leftTrigger: 1f, rightTrigger: 1f)), "full triggers");
             Check(neutral.Buttons == HMButton.None && neutral.Hat == HMHat.None, "neutral output");
-            Console.WriteLine("PASS 35 button assignments, held/pulse output, chord and short taps, combined Xbox state, settings persistence");
+        }
+
+        public static void Decoding()
+        {
+            var calibration = Calibration.MeasuredHid("test");
+            var engine = new Engine(calibration, new Profile(), 0);
+            var neutral = Snapshot.FromHid(BitConverter.GetBytes(calibration.Samples["P0"]));
+            engine.SynchronizeP0(neutral, 0);
+            for (int p = 0; p < Calibration.Power.Length; p++)
+            {
+                var sample = Snapshot.FromHid(BitConverter.GetBytes(calibration.Samples[Calibration.Power[p]]));
+                engine.Update(sample, p * 20);
+                engine.Update(sample, p * 20 + 10);
+                if (!engine.Valid || Array.IndexOf(Calibration.Power, engine.StablePower) != p) throw new InvalidOperationException("FAIL JRETS notch check 1");
+            }
+            var model = new NotchController();
+            if (model.Next(4, 8) != NotchCommand.None) throw new InvalidOperationException("FAIL JRETS notch check 2");
+            for (int initial = 0; initial <= NotchController.EmergencyBrake; initial++)
+            for (int power = 0; power <= NotchController.MaximumPower; power++)
+            for (int brake = 0; brake <= NotchController.EmergencyBrake; brake++)
+            {
+                model.Synchronize(initial);
+                for (int step = 0; step < 20; step++)
+                {
+                    var command = model.Next(power, brake);
+                    if (command == NotchCommand.None) break;
+                    model.Sent(command);
+                }
+                if (model.Power != (brake == NotchController.EmergencyBrake ? 0 : power) || model.Brake != brake) throw new InvalidOperationException("FAIL JRETS notch check 3");
+                model.Invalidate();
+                if (model.Next(0, 0) != NotchCommand.None) throw new InvalidOperationException("FAIL JRETS notch check 4");
+            }
+            engine.SynchronizeP0(neutral, 190);
+            for (int physicalBrake = 0; physicalBrake <= NotchController.EmergencyBrake; physicalBrake++)
+            {
+                var sample = Snapshot.FromHid(BitConverter.GetBytes(calibration.Samples[Calibration.Brake[physicalBrake]]));
+                engine.Update(sample, 200 + physicalBrake * 20);
+                engine.Update(sample, 210 + physicalBrake * 20);
+                if (engine.StableBrake != Calibration.Brake[physicalBrake] || NotchController.MapBrake(engine.Output.Item2) != physicalBrake) throw new InvalidOperationException("FAIL JRETS notch check 5");
+            }
+            model.Synchronize(8);
+            for (int i = 0; i < 5; i++) { if (model.Next(5, 8) != NotchCommand.PowerUp) throw new InvalidOperationException("FAIL JRETS notch check 6"); model.Sent(NotchCommand.PowerUp); }
+            for (int i = 0; i < 5; i++) { if (model.Next(0, 8) != NotchCommand.PowerDown) throw new InvalidOperationException("FAIL JRETS notch check 7"); model.Sent(NotchCommand.PowerDown); }
+            if (model.Power != 0 || model.Brake != 8) throw new InvalidOperationException("FAIL JRETS notch check 8");
+            model.Synchronize(0);
+            if (model.Next(0, NotchController.MapBrake(1)) != NotchCommand.BrakeUp) throw new InvalidOperationException("FAIL JRETS notch check 9");
+            model.Sent(NotchCommand.BrakeUp);
+            if (model.Brake != NotchController.HoldingBrake || model.Next(0, NotchController.MapBrake(1)) != NotchCommand.None) throw new InvalidOperationException("FAIL JRETS notch check 10");
+            if (model.Next(0, NotchController.MapBrake(2)) != NotchCommand.BrakeUp) throw new InvalidOperationException("FAIL JRETS notch check 11");
+            model.Sent(NotchCommand.BrakeUp);
+            if (model.Next(0, NotchController.MapBrake(2)) != NotchCommand.None) throw new InvalidOperationException("FAIL JRETS notch check 12");
+            model.Synchronize(NotchController.MapBrake(8));
+            if (model.Brake != 8 || model.Next(0, NotchController.MapBrake(8)) != NotchCommand.None) throw new InvalidOperationException("FAIL JRETS notch check 13");
+            if (model.Next(5, NotchController.MapBrake(9)) != NotchCommand.BrakeEmergency) throw new InvalidOperationException("FAIL JRETS notch check 14");
+            model.Sent(NotchCommand.BrakeEmergency);
+            if (model.Next(0, NotchController.MapBrake(8)) != NotchCommand.BrakeDown) throw new InvalidOperationException("FAIL JRETS notch check 15");
+            model.Sent(NotchCommand.BrakeDown);
+            if (model.Next(0, NotchController.MapBrake(8)) != NotchCommand.None) throw new InvalidOperationException("FAIL JRETS notch check 16");
         }
     }
 }

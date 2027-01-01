@@ -1,6 +1,6 @@
 namespace MetroBridge.Jrets
 {
-    internal sealed class SyncGesture
+    public sealed class SyncGesture
     {
         private const int SingleDelayMs = 200;
         private const int ChordHoldMs = 1000;

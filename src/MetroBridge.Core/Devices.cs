@@ -7,7 +7,7 @@ using Microsoft.Win32.SafeHandles;
 
 namespace MetroBridge
 {
-	public sealed class Joystick : IInput, IDisposable
+	public sealed class Joystick : IController
 	{
 		public const string SupportedHardware = "vid_0925&pid_8888";
 		[StructLayout(LayoutKind.Sequential)]

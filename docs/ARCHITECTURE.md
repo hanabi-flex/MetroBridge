@@ -1,6 +1,23 @@
 # 요구사항 및 아키텍처
 
-## 처리 흐름
+## 구성
+
+| 프로젝트 | 내용 |
+|---|---|
+| `src/MetroBridge.Core` | 입력, 노치 판별, 두 게임 연결. 화면에 의존하지 않는다 |
+| `src/MetroBridge.App` | WinUI 3 + DevWinUI 화면, 설정 저장, 이벤트 기록 (`MetroBridge.exe`) |
+| `tests/MetroBridge.Tests` | 자동 테스트와 진단 명령 |
+
+`BridgeHost`의 작업 스레드 하나가 컨트롤러를 읽고, 선택한 게임의 `IGameLink`에 입력을 넘긴다.
+
+- `HmmsimLink`: `Engine`으로 시리얼 프레임을 만들어 COM 포트로 보낸다.
+- `JretsLink`: `NotchController`로 단수 변화를 계산해 가상 Xbox 360 컨트롤러를 조작한다.
+
+한 번에 한 게임만 연결하며 연결된 동안에는 설정을 바꿀 수 없다. 장치, 시리얼 포트와 가상 컨트롤러는 생성자로 바꿔 넣을 수 있어 실물 없이 전체 흐름을 시험한다.
+
+JRETS의 가상 컨트롤러에는 관리자 권한이 필요하다. 프로그램은 일반 권한으로 시작하고 JRETS에 연결할 때만 관리자 권한으로 자신을 다시 시작한다.
+
+## Hmmsim Metro 처리 흐름
 
 1. Joystick: Windows HID 인터페이스를 열거하여 VID_0925&PID_8888의 8바이트 보고서를 직접 읽는다. 프로그램은 500ms 읽기 타임아웃과 오류 후 핸들 재개방을 지원한다. IInput 인터페이스를 통해 교체할 수 있다.
 2. Calibration: 기준점과 고정된 상대 핸들 조건에서 입력 변화 비트를 수집하여 역행, 제동 및 물리 버튼의 마스크를 독립 계산한다. 예상된 P0/P4 중복 외의 중복, 그룹 간 겹침, 기준 불일치가 있으면 연결을 차단한다.
@@ -10,7 +27,7 @@
 6. Protocol: 공식 키 및 값 범위, 구분자, 중복 키를 검증하고 불변 문화권 소수점 표현을 사용한다.
 7. SerialOutput: IOutput을 구현하며 SerialPort의 115200/8/N/1, ASCII 설정을 사용한다. 제한된 송신 타임아웃과 예외 처리를 사용한다.
 8. Engine: 위 구성 요소로 하나의 입력-출력 처리 흐름을 구성한다.
-9. MainForm: WinForms 화면과 설정 저장, 입력/통신 전용 스레드를 관리한다. 화면 갱신은 100ms UI 타이머, 입력은 장치 보고서가 도착하는 즉시 처리, 통신은 설정된 50~100ms 주기다.
+9. BridgeService: 설정 저장, 이벤트 기록과 100ms 화면 갱신을 맡는다. 입력은 장치 보고서가 도착하는 즉시 처리하고, 통신은 설정된 50~100ms 주기다.
 
 ## 입력 등록
 
@@ -18,7 +35,7 @@ P0/B0, 버튼 해제를 기준으로 21개 위치를 저장한다. 등록 과정
 
 ## 설정과 안전성
 
-설정 JSON은 사용자별 LocalAppData/MetroBridge/settings.json에 저장한다. 파일 교체로 기존 설정을 보존하며 유효성 검사를 수행한다. 설정 화면에서 JSON 내보내기 및 가져오기를 지원한다.
+Hmmsim 설정과 공통 설정은 사용자별 LocalAppData/MetroBridge/settings.json, JRETS 버튼은 같은 폴더의 jrets-buttons.json에 저장한다. 읽을 수 없는 파일은 `*.invalid.json`으로 복사한 뒤 기본값으로 시작한다. 파일 교체로 기존 설정을 보존하며 유효성 검사를 수행한다. 설정 화면에서 JSON 내보내기 및 가져오기를 지원한다.
 
 DSD 및 역전기는 처음에 미전송 상태이며 명시적 선택 또는 버튼 매핑으로 변경한다. 버튼에 해당 키가 할당된 경우 버튼 설정이 우선한다. 미등록 장치는 자동 연결하지 않는다. 연결 해제 시 지정 노치 전송은 선택 사항이며 연결이 이미 끊긴 경우 전송 실패 가능성이 있다. 통신 실패나 장치 연결 해제 시 송신 리소스를 정리하고, 재연결 선택 시 다시 시도한다.
 
@@ -26,7 +43,8 @@ DSD 및 역전기는 처음에 미전송 상태이며 명시적 선택 또는 �
 
 - Hmmsim 공식 Arduino 안내: https://www.jeminie.kr/Arduino (역행/제동 값, 메시지 문법, 소수점 샘플)
 - 컨트롤러 관련 자료: https://autotraintas.hariko.com/ , https://traincontrollerdb.marcriera.cat/ , https://www.konkyu.net/DenGoControllerInterface (실제 변환기 매핑 근거로 사용하지 않음. 일부 페이지는 문자 인코딩 또는 JavaScript 때문에 상세 내용을 확인하지 못함.)
-- .NET Framework Windows 호환: https://learn.microsoft.com/en-us/dotnet/framework/install/on-windows-and-server
+- DevWinUI: https://github.com/ghost1372/DevWinUI
+- Windows App SDK 자체 포함 배포: https://learn.microsoft.com/windows/apps/package-and-deploy/self-contained-deploy/deploy-self-contained-apps
 - SerialLoom 제품 문서: https://www.serialloom.com/docs/
 
 

@@ -144,6 +144,9 @@ public static class Tests
 	}
 	public static int Main(string[] args)
 	{
+		Console.OutputEncoding=System.Text.Encoding.UTF8;
+		if(args.Length>=1 && args[0]=="probe") return HidProbe.Run(args.Skip(1).ToArray());
+		if(args.Length==2 && args[0]=="jrets-diagnostic") return MetroBridge.Jrets.JretsDiagnostic.Run(args[1]);
 		if(args.Length==1 && args[0]=="devices")
 		{
 			var devices=Joystick.Discover();foreach(var device in devices)using(device)Console.WriteLine(device+" "+device.Identity+" "+device.Read());
@@ -223,6 +226,11 @@ public static class Tests
 		Check("virtual input and receiver scenario",()=>{var input=new VirtualInput();var receiver=new Receiver();var engine=new Engine(c,new Profile(),50);engine.Update(input.Read(),0);Equal(null,engine.Frame(new Dictionary<string,string>()));engine.Update(input.Read(),50);receiver.Write(engine.Frame(new Dictionary<string,string>()));input.Value=3|(4u<<4);engine.Update(input.Read(),60);engine.Update(input.Read(),110);receiver.Write(engine.Frame(new Dictionary<string,string>()));Equal("PowerNotch=3,BrakeNotch=4;",receiver.Frames[1]);input.Value=7;engine.Update(input.Read(),120);engine.Update(input.Read(),170);Equal(null,engine.Frame(new Dictionary<string,string>()));});
 		Check("logical reconnect and output failure",()=>{var engine=new Engine(c,new Profile(),50);var receiver=new Receiver{Fail=true};var input=new VirtualInput();engine.Update(input.Read(),0);engine.Update(input.Read(),50);Throws(()=>receiver.Write(engine.Frame(new Dictionary<string,string>())));engine=new Engine(c,new Profile(),50);receiver.Fail=false;engine.Update(input.Read(),100);Equal(null,engine.Frame(new Dictionary<string,string>()));engine.Update(input.Read(),150);receiver.Write(engine.Frame(new Dictionary<string,string>()));Equal(1,receiver.Frames.Count);});
 		TestHid();
+		Check("JRETS 35 button assignments, pulses, chord and settings",MetroBridge.Jrets.JretsTests.Buttons);
+		Check("JRETS physical decoding and 600 notch targets",MetroBridge.Jrets.JretsTests.Decoding);
+		// The host tests mostly wait on their own simulated devices, so they run side by side.
+		var hostTests=BridgeHostTests.All.Select(test=>new {test.Key,Run=System.Threading.Tasks.Task.Factory.StartNew(test.Value,System.Threading.Tasks.TaskCreationOptions.LongRunning)}).ToArray();
+		foreach(var test in hostTests) Check(test.Key,()=>test.Run.GetAwaiter().GetResult());
 		Console.WriteLine("PASS="+passed+" FAIL="+failed);return failed==0?0:1;
 	}
 }

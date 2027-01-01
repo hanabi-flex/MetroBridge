@@ -1,0 +1,33 @@
+<Window
+    x:Class="MetroBridge.App.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:dev="using:DevWinUI"
+    Title="MetroBridge">
+    <Grid x:Name="Root" Background="{ThemeResource SolidBackgroundFillColorBaseBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition />
+        </Grid.RowDefinitions>
+        <TitleBar x:Name="AppTitleBar" Title="MetroBridge" IsPaneToggleButtonVisible="True" PaneToggleRequested="OnPaneToggle">
+            <TitleBar.IconSource>
+                <ImageIconSource ImageSource="ms-appx:///Assets/AppIcon.png" />
+            </TitleBar.IconSource>
+        </TitleBar>
+        <NavigationView x:Name="Navigation" Grid.Row="1" IsBackButtonVisible="Collapsed" IsPaneToggleButtonVisible="False" IsSettingsVisible="False" OpenPaneLength="220" SelectionChanged="OnNavigate">
+            <NavigationView.MenuItems>
+                <NavigationViewItem Content="운전" Icon="{dev:FontIcon Glyph=&#xE7FC;}" Tag="Drive" />
+                <NavigationViewItemSeparator />
+                <NavigationViewItem Content="Hmmsim 차량 프로필" Icon="{dev:FontIcon Glyph=&#xE7C0;}" Tag="Profiles" />
+                <NavigationViewItem Content="JRETS 버튼" Icon="{dev:FontIcon Glyph=&#xE765;}" Tag="Jrets" />
+                <NavigationViewItem Content="컨트롤러 등록" Icon="{dev:FontIcon Glyph=&#xE9F5;}" Tag="Calibration" />
+            </NavigationView.MenuItems>
+            <NavigationView.FooterMenuItems>
+                <NavigationViewItem Content="진단" Icon="{dev:FontIcon Glyph=&#xE9D9;}" Tag="Diagnostics" />
+                <NavigationViewItem Content="설정" Icon="{dev:FontIcon Glyph=&#xE713;}" Tag="Settings" />
+            </NavigationView.FooterMenuItems>
+            <Frame x:Name="PageFrame" />
+        </NavigationView>
+        <dev:GrowlHost x:Name="Notifications" Grid.Row="1" HostKey="Main" DefaultPosition="BottomRight" MaxVisiblePerPosition="3" />
+    </Grid>
+</Window>

@@ -9,19 +9,18 @@ using HIDMaestro;
 namespace MetroBridge.Jrets
 {
     [Flags]
-    internal enum PhysicalButton { None = 0, A = 1, B = 2, C = 4, Select = 8, Start = 16 }
+    public enum PhysicalButton { None = 0, A = 1, B = 2, C = 4, Select = 8, Start = 16 }
 
     [Flags]
-    internal enum JretsAction
+    public enum JretsAction
     {
         None = 0, ElectronicHorn = 1, AirHorn = 2, EbReset = 4,
         AtsConfirm = 8, AlarmContinuation = 16, CruiseControl = 32
     }
 
-    internal sealed class ButtonMapping
+    public sealed class ButtonMapping
     {
-        public static readonly string SettingsPath = Path.Combine(Environment.GetFolderPath(
-            Environment.SpecialFolder.LocalApplicationData), "MetroBridge", "jrets-buttons.json");
+        public const string FileName = "jrets-buttons.json";
         private static readonly JsonSerializerOptions JsonOptions = new()
         {
             WriteIndented = true,
@@ -37,6 +36,15 @@ namespace MetroBridge.Jrets
                 if (!mappings.ContainsKey(name) || !Enum.IsDefined(value)) throw new ArgumentException("Invalid button mapping");
                 mappings[name] = value;
             }
+        }
+
+        public bool IsEmpty => mappings.Values.All(action => action == JretsAction.None);
+
+        public ButtonMapping Copy()
+        {
+            var copy = new ButtonMapping();
+            foreach (var pair in mappings) copy[pair.Key] = pair.Value;
+            return copy;
         }
 
         public static string Label(JretsAction action) => action switch
@@ -90,7 +98,7 @@ namespace MetroBridge.Jrets
         }
     }
 
-    internal sealed class MappedButtons
+    public sealed class MappedButtons
     {
         private const JretsAction Horns = JretsAction.ElectronicHorn | JretsAction.AirHorn;
         private const PhysicalButton Ordinary = PhysicalButton.A | PhysicalButton.B | PhysicalButton.C;
@@ -121,7 +129,7 @@ namespace MetroBridge.Jrets
         }
     }
 
-    internal static class XboxOutput
+    public static class XboxOutput
     {
         public static HMGamepadState Compose(HMProfile profile, NotchCommand command, JretsAction actions)
         {

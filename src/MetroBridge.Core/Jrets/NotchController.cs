@@ -22,6 +22,13 @@ namespace MetroBridge.Jrets
             return physicalBrake;
         }
 
+        public static string BrakeName(int brake)
+        {
+            if (brake == EmergencyBrake) return "EB";
+            if (brake == HoldingBrake) return "HB";
+            return brake == 0 ? "N" : "B" + (brake - 1);
+        }
+
         public void Synchronize(int brake)
         {
             if (brake < 0 || brake > EmergencyBrake) throw new ArgumentOutOfRangeException(nameof(brake));

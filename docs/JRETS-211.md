@@ -4,19 +4,19 @@
 
 기존 SLPH-00051 HID 실측 디코더 및 P0/P4 보정 로직을 공유한다. JRETS에서는 HIDMaestro의 USB/IP 백엔드로 가상 Xbox 360 컨트롤러를 생성하며 게임의 Steam Input API에 등록된 Xbox360 Basic 레이아웃의 운전 명령을 사용한다.
 
-1. .NET 10 Desktop Runtime 및 USB/IP 호스트 드라이버를 준비한다. SerialLoom 설치로 등록된 `usbip2_ude` 드라이버를 사용한 가상 컨트롤러 생성에 성공했다.
-2. 배포 ZIP에서 `jrets/Jrets211Bridge.exe`를 관리자 권한으로 실행한다. 소스에서 빌드했다면 `dist/jrets/Jrets211Bridge.exe`를 사용한다. 최초 실행 시 버튼 설정 창이 표시된다. 필요하면 가상 장치가 등록된 상태에서 Steam과 JRETS를 시작한다.
+1. USB/IP 호스트 드라이버를 준비한다. SerialLoom 설치로 등록된 `usbip2_ude` 드라이버를 사용한 가상 컨트롤러 생성에 성공했다.
+2. `MetroBridge.exe`의 운전 화면에서 **JRETS 211계 (실험)**를 고르고 **관리자로 연결**을 누른다. 관리자 권한을 승인하면 프로그램이 다시 시작되어 가상 컨트롤러를 만든다. 그다음 Steam과 JRETS를 시작한다.
 3. JRETS 컨트롤러 설정에서 Steam Input을 켜고 가상 Xbox 컨트롤러에 **Xbox360 Basic** 공식 레이아웃을 적용한다.
 4. 211계 운전 화면에서 역행 P0 및 아래 표에 대응하는 제동 위치로 실제 핸들과 게임을 맞춘다. (예: 물리 P0/B8, 게임 N/B7. 게임 역전기는 정상 운전 시 전진으로 설정한다.)
 5. 운전 화면에서 물리 SELECT+START를 1초 이상 함께 눌러 동기화하고 두 버튼을 떼면 핸들과 버튼 출력이 시작된다. 송신 중 동일한 동작을 하면 동기화가 해제된다.
 
 게임 포커스 상실, HID 연결 해제, 판별 불가 상태에서 동기화가 해제된다. 메뉴 전환 전에는 송신을 중단하고 운전 화면 복귀 후 노치를 일치시켜 다시 동기화한다. 게임이 정차 직후 자동 제동을 적용했거나 게임의 다른 조작 방식으로 노치를 바꾼 경우에도 같은 절차를 따른다. 게임 HUD가 N/B4이면 물리 P0/B5로 맞춘다.
 
-Steam에 실물 PS2 Controller와 가상 Xbox 360 Controller가 함께 나타나면 실물 장치의 자체 레이아웃이 게임의 시점·일시정지·운전 입력과 충돌할 수 있다. 실기 시험 PC에서는 HidHide 1.5.230으로 SLPH-00051의 USB 변환기 HID만 숨기고 Jrets211Bridge.exe, MetroBridge.exe 및 HidProbe.exe에 읽기 권한을 등록했다. USB 재연결 및 브리지 재실행 후 Steam에 가상 Xbox만 표시됨을 확인했다. 다른 프로그램에서 실물 입력이 필요하면 HidHide의 `Enable device hiding`을 해제하거나 해당 프로그램을 허용 목록에 추가한다. [HidHide 사용 문서](https://docs.nefarius.at/projects/HidHide/CLI-Usage/)
+Steam에 실물 PS2 Controller와 가상 Xbox 360 Controller가 함께 나타나면 실물 장치의 자체 레이아웃이 게임의 시점·일시정지·운전 입력과 충돌할 수 있다. 실기 시험 PC에서는 HidHide 1.5.230으로 SLPH-00051의 USB 변환기 HID만 숨기고 당시의 브리지 실행 파일에 읽기 권한을 등록했다. HidHide는 실행 파일 경로로 허용 여부를 정하므로, v0.3.0 이후의 `MetroBridge.exe`와 필요하면 `MetroBridge.Tests.exe`를 새 경로로 허용 목록에 추가한다. 추가하지 않으면 프로그램이 컨트롤러를 찾지 못한다. USB 재연결 및 브리지 재실행 후 Steam에 가상 Xbox만 표시됨을 확인했다. 다른 프로그램에서 실물 입력이 필요하면 HidHide의 `Enable device hiding`을 해제하거나 해당 프로그램을 허용 목록에 추가한다. [HidHide 사용 문서](https://docs.nefarius.at/projects/HidHide/CLI-Usage/)
 
 ## 버튼 매핑
 
-`Jrets211Bridge.exe`와 같은 폴더의 `Jrets211Settings.cmd`를 실행하거나 `Jrets211Bridge.exe --configure`로 설정 창을 열면 A, B, C, SELECT, START에 아래 기능을 각각 지정할 수 있다. 버튼의 초기값은 `지정 안 함`이며 설정은 `%LocalAppData%\MetroBridge\jrets-buttons.json`에 저장된다. 실행 중 매핑을 변경한 경우 브리지를 재시작한다.
+**JRETS 버튼** 화면에서 A, B, C, SELECT, START에 아래 기능을 각각 지정할 수 있다. 초기값은 `지정 안 함`이며 고르는 즉시 `%LocalAppData%\MetroBridge\jrets-buttons.json`에 저장된다. 연결된 동안에는 바꿀 수 없으므로 먼저 연결을 해제한다.
 
 | 선택 기능 | Xbox360 Basic 운전 입력 | 동작 |
 |---|---|---|
@@ -58,7 +58,9 @@ SELECT와 START는 단독으로 사용할 때 각각 매핑된 기능을 전송�
 
 ## 빌드 및 검증
 
-소스에서 빌드하려면 Windows x64 .NET 10 SDK 및 GitHub CLI가 필요하다. `build-jrets.ps1`은 HIDMaestro v2.4.2(MIT) 공식 릴리즈를 `dist/hidmaestro`에 준비하고 JRETS 모듈을 컴파일한다. 기존 `build.ps1`은 .NET Framework 기반 Hmmsim 브리지와 기존 테스트를 빌드한다.
+빌드 방법은 [README](../README.md#빌드-및-검사)를 참고한다. 노치 전환만 단독으로 시험하려면 관리자 권한으로 `dist\tools\MetroBridge.Tests.exe jrets-diagnostic <명령 파일>`을 실행한다.
+
+아래 기록은 모두 통합 전의 `Jrets211Bridge.exe`(v0.2.0 이하)로 얻었다. 통합 프로그램은 같은 노치 판별, 전환 및 버튼 코드를 사용하지만 실제 컨트롤러와 게임으로는 아직 시험하지 않았다.
 
 가상 입력으로 JRETS Ver.1.0.1.881 아가쓰마선 211계 521M에서 다음을 관찰했다.
 

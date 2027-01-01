@@ -1,5 +1,16 @@
 # 변경 기록
 
+## v0.3.0 (미출시)
+
+- Hmmsim Metro 브리지와 JRETS 211계 브리지를 `MetroBridge.exe` 하나로 합쳤다. 운전 화면에서 게임을 골라 연결하며 한 번에 한 게임만 연결한다.
+- 화면을 WinUI 3와 DevWinUI로 새로 만들었다. 밝은 테마와 어두운 테마를 지원한다.
+- JRETS 연결 상태, 게임 목표 노치와 가상 컨트롤러 상태를 화면에 표시한다. 관리자 권한은 JRETS에 연결할 때만 요청한다.
+- .NET 10으로 옮겼다. 배포 폴더에 필요한 런타임이 들어 있어 .NET을 따로 설치하지 않는다.
+- v0.2.0의 `settings.json`과 `jrets-buttons.json`을 그대로 사용한다.
+- 프로그램은 하나만 실행된다. 게임을 바꾸면 Hmmsim의 P0을 다시 동기화해야 한다.
+- `Jrets211Bridge.exe`, `Jrets211Settings.cmd`, `HidProbe.exe`와 `build-jrets.ps1`을 없앴다. 원시 입력 확인은 `MetroBridge.Tests.exe probe`로 한다.
+- HidHide를 쓴다면 새 `MetroBridge.exe` 경로를 허용 목록에 추가해야 한다.
+
 ## v0.2.0
 
 - JR EAST Train Simulator 211계 투핸들 연동을 실험 기능으로 추가했다. 가상 Xbox 360과 Steam Input으로 역행 P0~P5, 완해, HB, B1~B7, EB를 제어한다.
