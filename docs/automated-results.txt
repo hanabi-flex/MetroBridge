@@ -38,6 +38,8 @@ PASS HidHide is left alone in inverse mode or when unavailable
 PASS HidHide hiding stays off after a failed write
 PASS HidHide undo removes only own entries
 PASS HidHide entries are saved with the preferences
+PASS game port descriptors, port range and test frames
+PASS game port server: USB requests, frames, cancelled reads and sleep
 PASS host Hmmsim frames, manual frame and disconnect notch
 PASS host Hmmsim input loss without reconnect
 PASS host Hmmsim reconnect blocks frames until P0 is synchronized
@@ -46,6 +48,8 @@ PASS host Hmmsim brakes after a lost controller even if the output was suspended
 PASS host JRETS controller unplugged from the adapter
 PASS host ignores false positions after the controller is plugged in at launch
 PASS host Hmmsim port failure and retry
+PASS host built-in port stays plugged in while it is chosen
+PASS host built-in port failure, loss and retry
 PASS host target switch is blocked while connected
 PASS host stays busy until a cancelled connection has closed
 PASS host forgets Hmmsim handle history while JRETS is selected
@@ -58,4 +62,4 @@ PASS settings from v0.2.0 load with both games' data
 PASS a new user starts with usable profiles and buttons
 PASS settings reject files that are not settings
 PASS event log rotation
-PASS=60 FAIL=0
+PASS=64 FAIL=0

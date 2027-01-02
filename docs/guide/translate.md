@@ -8,7 +8,7 @@ MetroBridge에는 한국어, 영어, 일본어가 들어 있습니다. JSON 번�
 
 프랑스어(`fr-FR`)를 예로 듭니다.
 
-1. [en-US.json](../../src/lang/en-US.json)을 내려받아 `fr-FR.json`으로 이름을 바꿉니다. 포터블형이라면 프로그램의 `lang` 폴더에 있는 파일을 복사해도 됩니다.
+1. [en-US.json](../../src/lang/en-US.json)을 내려받아 `fr-FR.json`으로 이름을 바꿉니다. 프로그램의 `lang` 폴더에 있는 파일을 복사해도 됩니다.
 2. 메모장이나 코드 편집기로 열고 맨 위의 값을 바꿉니다. 저장할 때는 UTF-8을 사용합니다.
 
    ```json
@@ -28,8 +28,8 @@ MetroBridge에는 한국어, 영어, 일본어가 들어 있습니다. JSON 번�
 
 3. `strings`에서 콜론 오른쪽의 문구를 번역합니다. 왼쪽의 이름은 그대로 둡니다.
 4. 파일을 다음 폴더에 넣습니다. 폴더가 없으면 새로 만듭니다.
-   - 포터블형: `MetroBridge.exe` 옆의 `lang` 폴더
-   - 설치형: `%LocalAppData%\MetroBridge\lang` 폴더. 포터블형에서도 쓸 수 있으며, 새 버전으로 바꿔도 파일이 남습니다.
+   - `MetroBridge.exe` 옆의 `lang` 폴더
+   - `%LocalAppData%\MetroBridge\lang` 폴더. 새 버전으로 바꿔도 파일이 남습니다.
 5. MetroBridge를 다시 시작하고 **설정** → **언어**에서 추가한 언어를 고릅니다.
 
 ## 번역 규칙

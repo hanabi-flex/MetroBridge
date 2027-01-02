@@ -8,7 +8,7 @@ MetroBridge includes Korean, English and Japanese. You can show it in another la
 
 French (`fr-FR`) is used as an example.
 
-1. Download [en-US.json](../../src/lang/en-US.json) and rename it to `fr-FR.json`. With the portable edition you can also copy the file from the `lang` folder of the program.
+1. Download [en-US.json](../../src/lang/en-US.json) and rename it to `fr-FR.json`. You can also copy the file from the `lang` folder of the program.
 2. Open it in Notepad or a code editor and change the values at the top. Save the file as UTF-8.
 
    ```json
@@ -28,8 +28,8 @@ French (`fr-FR`) is used as an example.
 
 3. In `strings`, translate the text to the right of each colon. Leave the name on the left as it is.
 4. Put the file in one of these folders. Create the folder if it does not exist.
-   - Portable: the `lang` folder next to `MetroBridge.exe`
-   - Installer: the `%LocalAppData%\MetroBridge\lang` folder. It also works with the portable edition, and files there are kept when you change to a new version.
+   - The `lang` folder next to `MetroBridge.exe`
+   - The `%LocalAppData%\MetroBridge\lang` folder. Files there are kept when you change to a new version.
 5. Restart MetroBridge and choose the new language under **Settings** → **Language**.
 
 ## Rules

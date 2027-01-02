@@ -30,12 +30,7 @@ Both games have been tested with the real controller, but only with a few trains
 
 ## Download and guides
 
-Download MetroBridge from [GitHub Releases](https://github.com/hanabi-flex/MetroBridge/releases/latest).
-
-| Edition | Description |
-| --- | --- |
-| Portable (`.zip`) | Unzip it and run `MetroBridge.exe`. |
-| Installer (`.msix`) | Adds a Start menu entry. Available from v0.4.0. |
+Download the ZIP file from [GitHub Releases](https://github.com/hanabi-flex/MetroBridge/releases/latest), unzip it into a new folder and run `MetroBridge.exe`. There is nothing to install.
 
 - [User guide](docs/guide/usage.en.md): installation, connecting to the games, troubleshooting
 - [Creating a translation file](docs/guide/translate.en.md)
@@ -55,8 +50,8 @@ Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) and
 After the automated tests and the interface test, `dist` contains:
 
 - `MetroBridge`: the program folder, ready to run
-- `MetroBridge-vVERSION-win-x64.zip`: the portable edition
-- `MetroBridge-vVERSION-win-x64.msix`: the installer. To sign it, pass `-CertificateThumbprint` and `-TimestampUrl`. With a self-signed certificate, the build also writes `MetroBridge.cer` for users to import. Windows does not install an unsigned file.
+- `MetroBridge-vVERSION-win-x64.zip`: the file for release
+- `MetroBridge-vVERSION-win-x64.msix`: an installer package, which is not released yet. To sign it, pass `-CertificateThumbprint` and `-TimestampUrl`. With a self-signed certificate, the build also writes `MetroBridge.cer` for users to import. Windows does not install an unsigned file.
 - `tools`: the automated tests and diagnostic commands
 
 The developer documents in [docs](docs) are in Korean.

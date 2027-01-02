@@ -30,12 +30,7 @@ PlayStation용 전차 컨트롤러 TAITO SLPH-00051로 Hmmsim Metro와 JR EAST T
 
 ## 다운로드와 사용 안내
 
-[GitHub Releases](https://github.com/hanabi-flex/MetroBridge/releases/latest)에서 받을 수 있습니다.
-
-| 종류 | 설명 |
-| --- | --- |
-| 포터블형 (`.zip`) | 압축을 풀고 `MetroBridge.exe`를 실행합니다. |
-| 설치형 (`.msix`) | 시작 메뉴에 등록됩니다. v0.4.0부터 제공합니다. |
+[GitHub Releases](https://github.com/hanabi-flex/MetroBridge/releases/latest)에서 ZIP 파일을 받아 새 폴더에 풀고 `MetroBridge.exe`를 실행합니다. 설치 과정은 없습니다.
 
 - [사용 안내](docs/guide/usage.md): 설치, 게임 연결, 문제 해결
 - [번역 파일 만들기](docs/guide/translate.md)
@@ -55,8 +50,8 @@ PlayStation용 전차 컨트롤러 TAITO SLPH-00051로 Hmmsim Metro와 JR EAST T
 자동 테스트와 화면 시험까지 마치면 `dist`에 다음 파일이 만들어집니다.
 
 - `MetroBridge`: 바로 실행할 수 있는 프로그램 폴더
-- `MetroBridge-v버전-win-x64.zip`: 포터블형
-- `MetroBridge-v버전-win-x64.msix`: 설치형. 서명하려면 `-CertificateThumbprint`와 `-TimestampUrl`을 지정합니다. 자체 서명 인증서라면 사용자가 등록할 `MetroBridge.cer`도 만들어집니다. 서명하지 않은 파일은 Windows에 설치되지 않습니다.
+- `MetroBridge-v버전-win-x64.zip`: 배포하는 파일
+- `MetroBridge-v버전-win-x64.msix`: 설치형 패키지. 아직 배포하지 않습니다. 서명하려면 `-CertificateThumbprint`와 `-TimestampUrl`을 지정합니다. 자체 서명 인증서라면 사용자가 등록할 `MetroBridge.cer`도 만들어집니다. 서명하지 않은 파일은 Windows에 설치되지 않습니다.
 - `tools`: 자동 테스트와 [진단 명령](docs/TESTS.md#진단-명령)
 
 ## 개발 문서
