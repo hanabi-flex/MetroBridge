@@ -47,6 +47,23 @@ internal static class SmokeTest
     public static BridgeService CreateBridge() => new(Temporary,
         settings => new BridgeHost(settings, () => new IController[] { Controller }, port => new NullOutput(), () => new NullOutput(), () => true));
 
+    // Holds the settings in memory, so that the test never changes those of the computer.
+    private sealed partial class SimulatedHidHide : IHidHideControl
+    {
+        public readonly Dictionary<HidHideItem, byte[]> Values = new()
+        {
+            [HidHideItem.Applications] = MultiString.Encode(new[] { @"\Device\HarddiskVolume1\Other.exe" }), [HidHideItem.Devices] = [0, 0],
+            [HidHideItem.Active] = [0], [HidHideItem.Inverse] = [0]
+        };
+        public byte[] Read(HidHideItem item) => Values[item];
+        public void Write(HidHideItem item, byte[] value) => Values[item] = value;
+        public void Dispose() { }
+    }
+
+    private static readonly SimulatedHidHide HidHide = new();
+
+    public static HidHideSetup CreateHidHide() => new(() => HidHide, () => @"\Device\HarddiskVolume1\MetroBridge.exe", () => new[] { @"HID\SIMULATED" }, () => false);
+
     public static async Task RunAsync(MainWindow window, string folder)
     {
         try
@@ -65,6 +82,13 @@ internal static class SmokeTest
             foreach (string page in MainWindow.Pages.Keys) await ShowAsync(window, page, folder, "Narrow-" + page);
             window.AppWindow.Resize(size);
 
+            var applications = HidHide.Values[HidHideItem.Applications];
+            App.HidHide.Check();
+            Require(HidHide.Values[HidHideItem.Active][0] == 0, "HidHide left alone until asked");
+            // Without the message of TurnOn, which would keep its language for a few seconds.
+            App.Prefer(x => x.HidHide = true);
+            App.HidHide.Check();
+            Require(App.HidHide.Result.State == HidHideState.Ready && HidHide.Values[HidHideItem.Active][0] == 1, "HidHide setup");
             await CheckLanguagesAsync(window, folder);
 
             Require(bridge.Buttons["A"] == JretsAction.EbReset && bridge.Buttons["START"] == JretsAction.AlarmContinuation, "default JRETS buttons");
@@ -97,7 +121,9 @@ internal static class SmokeTest
             bridge.Disconnect();
             await Until(() => !bridge.Status.Busy, "JRETS disconnection");
 
-            // Last, because the message about the refused file would cover the pictures.
+            // Last, because the messages would cover the pictures.
+            Require(App.HidHide.TurnOff(true) && App.HidHide.Result == null, "HidHide turned off");
+            Require(HidHide.Values[HidHideItem.Applications].SequenceEqual(applications), "HidHide entries removed");
             CheckSettingsFiles(bridge);
             await ShowAsync(window, "Settings", folder, "Message");
         }

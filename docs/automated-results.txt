@@ -30,6 +30,14 @@ PASS profile names follow the language
 PASS JRETS functions held together are all named
 PASS preferences are saved and survive a damaged file
 PASS update check compares stable releases
+PASS HidHide lists are well-formed
+PASS HidHide setup writes what is missing in a safe order
+PASS HidHide setup writes nothing when it is correct
+PASS HidHide follows a new path and USB port
+PASS HidHide is left alone in inverse mode or when unavailable
+PASS HidHide hiding stays off after a failed write
+PASS HidHide undo removes only own entries
+PASS HidHide entries are saved with the preferences
 PASS host Hmmsim frames, manual frame and disconnect notch
 PASS host Hmmsim input loss without reconnect
 PASS host Hmmsim reconnect blocks frames until P0 is synchronized
@@ -50,4 +58,4 @@ PASS settings from v0.2.0 load with both games' data
 PASS a new user starts with usable profiles and buttons
 PASS settings reject files that are not settings
 PASS event log rotation
-PASS=52 FAIL=0
+PASS=60 FAIL=0

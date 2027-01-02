@@ -19,6 +19,19 @@
 
 JRETS의 가상 컨트롤러에는 관리자 권한이 필요하다. 프로그램은 일반 권한으로 시작하고 JRETS에 연결할 때만 관리자 권한으로 자신을 다시 시작한다.
 
+## HidHide 자동 설정
+
+`HidHideSetup`이 설정을 읽고 다른 것만 쓴다. 드라이버는 `IHidHideControl`로 분리되어 있어 테스트는 실제 HidHide를 열지 않는다. 드라이버가 받은 값을 검사하지 않고 저장하므로 다음 규칙을 지킨다.
+
+- `\\.\HidHide`는 한 번에 한 프로그램만 열 수 있다. 읽기부터 쓰기까지 열어 두어 그 사이에 다른 프로그램이 바꾸지 못하게 한다.
+- 드라이버는 목록의 실제 길이보다 약 두 배 큰 크기를 알려 준다. 빈 문자열이 나오면 목록이 끝난 것으로 보고 뒤는 버린다. 읽은 버퍼를 다시 쓰지 않고 `MultiString`으로 새로 만든다.
+- 허용할 프로그램, 숨길 장치, 숨기기 순서로 쓴다. 목록을 쓴 뒤 다시 읽어 다르면 멈추므로 숨기기를 켜지 않는다.
+- 프로그램 경로는 `QueryFullProcessImageName`이 알려 주는 `\Device\HarddiskVolumeN\...` 형식이다. 비교할 때 대소문자를 구분하지 않는다.
+- 변환기를 꽂거나 뽑는 것은 `DeviceWatcher`로 직접 감시한다. Hmmsim을 선택한 동안 `BridgeHost`는 등록된 장치만 기다리고 장치 목록을 다시 찾지 않는다.
+- 직접 추가한 항목만 preferences.json의 `HidHideEntries`에 적어 두고, 지울 때 이 항목만 지운다.
+
+`MetroBridge.Tests.exe hidhide`는 실제 설정을 읽어 무엇을 바꿀지 보여 주고 쓰지는 않는다.
+
 ## 언어
 
 화면 문구는 `src/lang`의 `ko-KR.json`, `en-US.json`, `ja-JP.json`에 있다. `LanguageCatalog`가 프로그램의 `lang` 폴더와 `%LocalAppData%\MetroBridge\lang`을 차례로 읽고, 같은 언어가 있으면 뒤의 파일을 사용한다. 파일 형식과 규칙은 [번역 파일 만들기](guide/translate.md)에 있다.

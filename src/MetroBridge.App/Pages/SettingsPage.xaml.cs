@@ -25,11 +25,13 @@ public sealed partial class SettingsPage : Page
         Strings.PropertyChanged += (sender, e) =>
         {
             ShowLanguages();
+            ShowHidHide();
             DispatcherQueue.TryEnqueue(() => DrivePage.Reselect(ThemeBox));
         };
         bridge.SettingsChanged += Show;
         bridge.StatusUpdated += ShowBusy;
-        Loaded += (sender, e) => { Show(); ShowBusy(); };
+        App.HidHide.Changed += ShowHidHide;
+        Loaded += (sender, e) => { Show(); ShowHidHide(); ShowBusy(); };
     }
 
     public Strings Strings => App.Strings;
@@ -77,6 +79,32 @@ public sealed partial class SettingsPage : Page
     private void OnUpdateChanged(object sender, RoutedEventArgs e)
     {
         if (!loading) App.Prefer(x => x.CheckUpdates = UpdateSwitch.IsOn);
+    }
+
+    private void ShowHidHide()
+    {
+        bool wasLoading = loading;
+        loading = true;
+        HidHideSwitch.IsOn = App.Preferences.HidHide;
+        string status = App.HidHide.Status;
+        HidHideCard.Description = Strings.Get("settings.hidhide.desc") + (status.Length > 0 ? "\n" + status : "");
+        loading = wasLoading;
+    }
+
+    private async void OnHidHideChanged(object sender, RoutedEventArgs e)
+    {
+        if (loading || HidHideSwitch.IsOn == App.Preferences.HidHide) return;
+        if (HidHideSwitch.IsOn)
+        {
+            if (await App.Window.ConfirmAsync(Strings.Get("settings.hidhide.ask.title"), Strings.Get("settings.hidhide.ask.body"), Strings.Get("settings.hidhide.ask.accept")))
+                App.HidHide.TurnOn();
+        }
+        else
+        {
+            App.HidHide.TurnOff(!App.Preferences.HidHideEntries.IsEmpty && await App.Window.ConfirmAsync(Strings.Get("settings.hidhide.remove.title"),
+                Strings.Get("settings.hidhide.remove.body"), Strings.Get("settings.hidhide.remove.accept"), Strings.Get("common.button.keep")));
+        }
+        ShowHidHide();
     }
 
     private void OnNumberChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
