@@ -1,0 +1,175 @@
+using System.Diagnostics;
+using System.IO.Ports;
+using System.Runtime.InteropServices;
+using System.Security.Principal;
+using System.Text;
+
+namespace SerialPrototype;
+
+internal static class Program
+{
+    public const string Serial = "MBPROTO0001";
+    private static readonly Stopwatch clock = Stopwatch.StartNew();
+
+    private static int Main(string[] arguments)
+    {
+        try
+        {
+            switch (arguments.FirstOrDefault())
+            {
+                case "selftest": return SelfTest.Run() ? 0 : 1;
+                case "info": Info(); return 0;
+                case "serve": Serve(Option(arguments, "--interval", 100), Option(arguments, "--seconds", 0), arguments.Contains("--slow")); return 0;
+                case "read" when arguments.Length > 1: Read(arguments[1], Option(arguments, "--seconds", 10)); return 0;
+                case "test": return Scenarios.Run() ? 0 : 1;
+                case "cleanup": Cleanup(); return 0;
+                default:
+                    Console.WriteLine("""
+                        selftest                                    checks the USB/IP server without the driver
+                        info                                        lists the connected virtual devices; changes nothing
+                        serve [--interval ms] [--seconds s] [--slow] connects the COM port and sends frames (p pause, q quit)
+                        read COMx [--seconds s]                     opens a port at 115200 8N1 and checks the frames
+                        test                                        connects, disconnects and crashes the port and reports what a program sees
+                        cleanup                                     removes what a crashed prototype left in the driver
+                        """);
+                    return 2;
+            }
+        }
+        catch (Exception e)
+        {
+            Log($"failed: {e.GetType().Name}: {e.Message}");
+            return 1;
+        }
+    }
+
+    public static void Log(string text)
+    {
+        lock (clock) Console.WriteLine($"[{DateTime.Now:HH:mm:ss.fff}] {text}");
+    }
+
+    public static bool Elevated => new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator);
+
+    private static int Option(string[] arguments, string name, int fallback)
+    {
+        int at = Array.IndexOf(arguments, name);
+        return at < 0 ? fallback : int.Parse(arguments[at + 1]);
+    }
+
+    private static void Info()
+    {
+        using var controller = HostController.Open();
+        Log($"administrator: {Elevated}");
+        Log($"controller: {controller.Path}");
+        var devices = controller.Devices();
+        Log($"the driver accepted the request; {devices.Count} device(s) connected");
+        foreach (var device in devices) Log($"  {device}");
+        Log($"ports: {string.Join(' ', SerialPort.GetPortNames())}; prototype: {HostController.PortName(Serial) ?? "-"}");
+    }
+
+    private static void Cleanup()
+    {
+        using var controller = HostController.Open();
+        Log($"disconnected: {controller.Detach(UsbipServer.DefaultPort)}, stopped attempts: {controller.StopAttempts(UsbipServer.DefaultPort)}");
+    }
+
+    private static void Serve(int interval, int seconds, bool slow)
+    {
+        using var port = new VirtualPort(Log);
+        using var stop = new ManualResetEventSlim();
+        Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Set(); };
+        port.Connect();
+        Log($"{port.WaitForName(TimeSpan.FromSeconds(30)) ?? "no COM port"} is ready");
+        var started = Stopwatch.StartNew();
+        var report = Stopwatch.StartNew();
+        bool paused = false;
+        for (int number = 0; !stop.Wait(interval) && (seconds == 0 || started.Elapsed.TotalSeconds < seconds);)
+        {
+            if (!Console.IsInputRedirected && Console.KeyAvailable)
+            {
+                char key = Console.ReadKey(true).KeyChar;
+                if (key == 'q') break;
+                if (key == 'p') { paused = !paused; Log(paused ? "paused" : "sending"); }
+            }
+            if (!paused) port.Device.Offer(slow ? Frames.Slow(started.Elapsed) : Frames.Numbered(number++));
+            if (report.Elapsed.TotalSeconds < 5) continue;
+            report.Restart();
+            Log(port.Summary);
+        }
+        Log(port.Summary);
+    }
+
+    private static void Read(string name, int seconds)
+    {
+        var check = new FrameCheck();
+        using var port = OpenPort(name);
+        Log($"{name} opened at 115200 8N1, DSR {port.DsrHolding}, DCD {port.CDHolding}");
+        for (var time = Stopwatch.StartNew(); time.Elapsed.TotalSeconds < seconds;)
+        {
+            try { check.Add(ReadSome(port)); }
+            catch (TimeoutException) { }
+        }
+        Log(check.ToString());
+    }
+
+    public static SerialPort OpenPort(string name)
+    {
+        var port = new SerialPort(name, 115200, Parity.None, 8, StopBits.One) { ReadTimeout = 200, DtrEnable = true };
+        port.Open();
+        return port;
+    }
+
+    public static string ReadSome(SerialPort port)
+    {
+        var buffer = new byte[4096];
+        return Encoding.ASCII.GetString(buffer, 0, port.Read(buffer, 0, buffer.Length));
+    }
+}
+
+/// <summary>The server together with its connection to the driver.</summary>
+internal sealed class VirtualPort : IDisposable
+{
+    private readonly HostController controller = HostController.Open();
+    private readonly Action<string> log;
+    private readonly int tcpPort;
+
+    public VirtualPort(Action<string> log, int tcpPort = UsbipServer.DefaultPort)
+    {
+        this.log = log;
+        this.tcpPort = tcpPort;
+        Device = new SerialDevice(Program.Serial, log);
+        controller.Devices();
+        // What a crashed run left behind would otherwise connect to the new server by itself.
+        bool left = controller.Detach(tcpPort);
+        int attempts = controller.StopAttempts(tcpPort);
+        if (left || attempts > 0) log($"left by an earlier run: connected {left}, attempts {attempts}");
+        Server = new UsbipServer(Device, tcpPort, log);
+    }
+
+    public SerialDevice Device { get; }
+    public UsbipServer Server { get; }
+    public string Summary => $"open {Device.PortOpen}, sent {Device.Sent}, replaced {Device.Replaced}, resent {Device.Resent}, not open {Device.Dropped}, received {Device.ReceivedBytes} bytes";
+
+    public void Connect()
+    {
+        var time = Stopwatch.StartNew();
+        int port = controller.Attach(tcpPort);
+        log($"connected to hub port {port} after {time.ElapsedMilliseconds} ms");
+    }
+
+    public void Disconnect() { controller.Detach(tcpPort); }
+
+    public int StopAttempts() => controller.StopAttempts(tcpPort);
+
+    public string WaitForName(TimeSpan limit)
+    {
+        for (var time = Stopwatch.StartNew(); time.Elapsed < limit; Thread.Sleep(20))
+            if (HostController.PortName(Program.Serial) is { } name) return name;
+        return null;
+    }
+
+    public void Dispose()
+    {
+        // The driver has to disconnect first. If the server went first, the driver would try to connect again.
+        try { Disconnect(); } finally { Server.Dispose(); controller.Dispose(); }
+    }
+}
