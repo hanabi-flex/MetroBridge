@@ -56,13 +56,17 @@ foreach ($library in $libraries -replace '^runtimepack\.', '') {
 if ($LASTEXITCODE -ne 0) { throw 'Test build failed.' }
 
 # The GUI smoke test uses simulated hardware, so it can run beside the automated tests.
-$smoke = Start-Process dist\MetroBridge\MetroBridge.exe -ArgumentList '--smoke' -PassThru
+$smokeErrors = 'dist\smoke-errors.txt'
+$smoke = Start-Process dist\MetroBridge\MetroBridge.exe -ArgumentList '--smoke' -RedirectStandardError $smokeErrors -PassThru
 $null = $smoke.Handle # Keeps the exit code readable after the process ends.
 & dist\tools\MetroBridge.Tests.exe
 $testsFailed = $LASTEXITCODE -ne 0
-$smoke.WaitForExit()
+if (!$smoke.WaitForExit(300000)) {
+    $smoke.Kill()
+    throw 'GUI smoke test did not finish within five minutes.'
+}
 if ($testsFailed) { throw 'Tests failed.' }
-if ($smoke.ExitCode -ne 0) { throw 'GUI smoke test failed.' }
+if ($smoke.ExitCode -ne 0) { throw "GUI smoke test failed with exit code $($smoke.ExitCode). $(Get-Content $smokeErrors -Raw -Encoding UTF8)" }
 
 # The installer takes the licences collected above, so it is built after the portable folder.
 if (Test-Path dist\msix) { Remove-Item dist\msix -Recurse -Force }
