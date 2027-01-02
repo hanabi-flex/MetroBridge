@@ -30,12 +30,7 @@ PlayStation用の電車コントローラーTAITO SLPH-00051で、Hmmsim Metro�
 
 ## ダウンロードと使い方
 
-[GitHub Releases](https://github.com/hanabi-flex/MetroBridge/releases/latest)からダウンロードできます。
-
-| 種類 | 説明 |
-| --- | --- |
-| ポータブル版(`.zip`) | 展開して`MetroBridge.exe`を実行します。 |
-| インストール版(`.msix`) | スタートメニューに登録されます。v0.4.0から提供します。 |
+[GitHub Releases](https://github.com/hanabi-flex/MetroBridge/releases/latest)からZIPファイルをダウンロードし、新しいフォルダーに展開して`MetroBridge.exe`を実行します。インストールは不要です。
 
 - [使い方](docs/guide/usage.ja.md): インストール、ゲームへの接続、困ったときは
 - [翻訳ファイルの作り方](docs/guide/translate.ja.md)
@@ -55,8 +50,8 @@ PlayStation用の電車コントローラーTAITO SLPH-00051で、Hmmsim Metro�
 自動テストと画面のテストが終わると、`dist`に次のファイルが作成されます。
 
 - `MetroBridge`: そのまま実行できるプログラムフォルダー
-- `MetroBridge-vバージョン-win-x64.zip`: ポータブル版
-- `MetroBridge-vバージョン-win-x64.msix`: インストール版。署名するには`-CertificateThumbprint`と`-TimestampUrl`を指定します。自己署名証明書の場合は、利用者が登録する`MetroBridge.cer`も作成されます。署名のないファイルはWindowsにインストールできません。
+- `MetroBridge-vバージョン-win-x64.zip`: 配布するファイル
+- `MetroBridge-vバージョン-win-x64.msix`: インストール版のパッケージ。まだ配布していません。署名するには`-CertificateThumbprint`と`-TimestampUrl`を指定します。自己署名証明書の場合は、利用者が登録する`MetroBridge.cer`も作成されます。署名のないファイルはWindowsにインストールできません。
 - `tools`: 自動テストと診断コマンド
 
 [docs](docs)にある開発用の資料は韓国語です。

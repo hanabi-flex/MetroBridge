@@ -32,27 +32,12 @@ MetroBridge includes .NET and the Windows App SDK, so you do not need to install
 
 ## Installation
 
-Download one of the two editions from [GitHub Releases](https://github.com/hanabi-flex/MetroBridge/releases/latest). They have the same features and share their settings.
-
-| Edition | File | Notes |
-| --- | --- | --- |
-| Portable | `MetroBridge-vVERSION-win-x64.zip` | Just unzip it. Recommended if you use HidHide. |
-| Installer | `MetroBridge-vVERSION-win-x64.msix` | Adds a Start menu entry and can be removed from Windows Settings. |
-
-### Portable
+Download `MetroBridge-vVERSION-win-x64.zip` from [GitHub Releases](https://github.com/hanabi-flex/MetroBridge/releases/latest).
 
 1. Unzip the file into a new folder. Do not overwrite the folder of an earlier version.
 2. Run `MetroBridge.exe`. It needs the `bin` and `lang` folders, so do not move the executable on its own.
 
-### Installer
-
-Windows installs an MSIX only if it is signed with a certificate that the PC trusts. If the release includes a certificate file (`.cer`), you have to import it first. If you do not want to import a certificate, use the portable edition.
-
-1. Check that the thumbprint of the certificate file matches the one in the release notes.
-2. Open the certificate file and choose **Install Certificate** → **Local Machine** → **Place all certificates in the following store** → **Trusted People**. This requires administrator rights. Do not put it in **Trusted Root Certification Authorities**.
-3. Double-click the `.msix` file and select **Install**.
-
-You only need to import the certificate once.
+The program is not signed, so Windows SmartScreen may show a warning the first time you run it. If you downloaded the file from the release page above, select **More info** → **Run anyway**.
 
 ## Pages
 
@@ -167,7 +152,7 @@ If you do not use the automatic setup, set up HidHide yourself.
 2. Under **Devices**, select the USB adapter and turn on **Enable device hiding**.
 3. Unplug the USB adapter, plug it back in and restart MetroBridge.
 
-HidHide identifies programs by their file path. Add MetroBridge again if you move the portable folder or unzip a new version into another folder. The path of the installer edition changes with every update.
+HidHide identifies programs by their file path. Add MetroBridge again if you move the program folder or unzip a new version into another folder.
 
 ### 2. Create the virtual controller
 
@@ -215,14 +200,14 @@ Details and the range of tests are in the [JRETS 211 series document](../JRETS-2
 | Check for updates at startup | Checks GitHub for a new stable release. |
 | Settings file | Exports or imports the train profiles and connection settings as a JSON file. |
 
-Settings and logs are stored in `%LocalAppData%\MetroBridge`. The portable and installer editions store the theme separately.
+Settings and logs are stored in `%LocalAppData%\MetroBridge`.
 
 ## Updates
 
 MetroBridge tells you at startup when a new stable release is available. **Open download page** opens the release page in your browser. MetroBridge never downloads or installs anything by itself.
 
 1. Close MetroBridge.
-2. Portable: unzip the new ZIP into a new folder. Installer: open the new `.msix` file and select **Update**.
+2. Unzip the new ZIP into a new folder.
 3. If you set up HidHide yourself, add the new `MetroBridge.exe` to its application list.
 
 Your settings are kept. The notice does not appear while you are connected to a game; it is shown after you disconnect. To stop the notice, select **Skip this version** or turn off the update check in Settings.
@@ -233,7 +218,6 @@ Your settings are kept. The notice does not appear while you are connected to a 
 | --- | --- |
 | The controller is not found | Plug the USB adapter in again. If you use HidHide, turn on **Set up HidHide automatically** or check that the `MetroBridge.exe` you are running is on its application list. |
 | The automatic HidHide setup does not work | Read the message under **Set up HidHide automatically** on the **Settings** page. If HidHide Configuration Client is open, close it and restart MetroBridge. |
-| The installed edition does not start | If Windows reported an error during installation, its app registration may be damaged. Use the portable edition. It uses the same settings. |
 | The serial port is not listed | Check that SerialLoom is running, then select the refresh button. |
 | The port is missing in the game | The game appears to offer only COM2 to COM11. Change the port number to one of these in SerialLoom. |
 | The port cannot be opened | Check that the game and MetroBridge do not use the same port and that no other program is using it. |
@@ -251,7 +235,4 @@ See also the [known limitations](../LIMITATIONS.md) (Korean).
 
 ## Uninstalling
 
-- Portable: delete the folder.
-- Installer: remove MetroBridge in Windows **Settings** → **Apps**.
-
-To remove the settings as well, delete the `%LocalAppData%\MetroBridge` folder. SerialLoom and HidHide have to be removed separately.
+Delete the program folder. To remove the settings as well, delete the `%LocalAppData%\MetroBridge` folder. SerialLoom and HidHide have to be removed separately.

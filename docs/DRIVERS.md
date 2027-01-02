@@ -101,7 +101,7 @@ HidHide는 커널 필터로 허용하지 않은 프로그램의 장치 열기를
 
 ### 설정 자동화
 
-v0.4.0 다음 버전에서 구현했다. 구조는 [아키텍처](ARCHITECTURE.md#hidhide-자동-설정) 참고.
+v0.4.0에서 구현했다. 구조는 [아키텍처](ARCHITECTURE.md#hidhide-자동-설정) 참고.
 
 HidHide의 제어 장치 `\\.\HidHide`는 관리자 권한 없이 설정을 바꿀 수 있다. MetroBridge가 자신의 경로와 변환기를 등록하고 숨기기를 켤 수 있다.
 
