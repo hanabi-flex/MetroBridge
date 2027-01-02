@@ -88,8 +88,8 @@
                         <Button AutomationProperties.Name="{x:Bind Strings.Get('drive.refresh'), Mode=OneWay}" Click="OnRefresh" Content="{dev:FontIcon Glyph=&#xE72C;, FontSize=16}" ToolTipService.ToolTip="{x:Bind Strings.Get('drive.refresh'), Mode=OneWay}" />
                     </StackPanel>
                 </dev:SettingsCard>
-                <dev:SettingsCard x:Name="PortCard" Description="{x:Bind Strings.Get('drive.port.desc'), Mode=OneWay}" Header="{x:Bind Strings.Get('drive.port.title'), Mode=OneWay}" HeaderIcon="{dev:FontIcon Glyph=&#xE968;}">
-                    <ComboBox x:Name="PortBox" Width="{StaticResource FieldWidth}" AutomationProperties.Name="{x:Bind Strings.Get('drive.port.title'), Mode=OneWay}" PlaceholderText="{x:Bind Strings.Get('drive.port.placeholder'), Mode=OneWay}" SelectionChanged="OnPortChanged" />
+                <dev:SettingsCard x:Name="PortCard" Header="{x:Bind Strings.Get('drive.port.title'), Mode=OneWay}" HeaderIcon="{dev:FontIcon Glyph=&#xE968;}">
+                    <ComboBox x:Name="PortBox" Width="{StaticResource FieldWidth}" AutomationProperties.Name="{x:Bind Strings.Get('drive.port.title'), Mode=OneWay}" SelectionChanged="OnPortChanged" />
                 </dev:SettingsCard>
                 <dev:SettingsCard x:Name="ProfileCard" Description="{x:Bind Strings.Get('drive.profile.desc'), Mode=OneWay}" Header="{x:Bind Strings.Get('drive.profile.title'), Mode=OneWay}" HeaderIcon="{dev:FontIcon Glyph=&#xE7C0;}">
                     <ComboBox x:Name="ProfileBox" Width="{StaticResource FieldWidth}" AutomationProperties.Name="{x:Bind Strings.Get('drive.profile.title'), Mode=OneWay}" SelectionChanged="OnProfileChanged" />

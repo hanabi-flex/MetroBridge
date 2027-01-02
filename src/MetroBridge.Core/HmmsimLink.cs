@@ -4,12 +4,15 @@ using System.Linq;
 
 namespace MetroBridge
 {
-    // Sends the decoded controller state to Hmmsim Metro's Arduino serial interface.
+    // Sends the decoded controller state to Hmmsim Metro's Arduino serial interface, through a COM port of this computer or
+    // the built-in one. The built-in port stays plugged in while it is chosen, also when nothing is connected: the game would
+    // lose a port that disappears, and the user would have to choose it in the game again.
     internal sealed class HmmsimLink : IGameLink
     {
-        private const int RetryMs = 1000;
+        private const int RetryMs = 1000, PlugRetryMs = 5000;
         private readonly BridgeHost host;
         private readonly Func<string, IOutput> open;
+        private readonly Func<IGamePort> createPort;
         private Engine engine;
         private Calibration activeCalibration;
         private Profile activeProfile;
@@ -19,12 +22,75 @@ namespace MetroBridge
         // A notch was sent through the open port, so the game keeps it until another one arrives.
         private bool notchSent;
         private string lastFrame = "";
-        public LinkView View { get; private set; } = LinkView.Empty;
+        private IGamePort gamePort;
+        private string portName, portError;
+        private long nextPlug;
+        private bool wanted;
+        private LinkView view = LinkView.Empty;
+        public LinkView View => gamePort == null && portError == null ? view
+            : view with { PortName = gamePort?.Name, PortState = gamePort?.State ?? GamePortState.Waiting, PortError = portError };
 
-        public HmmsimLink(BridgeHost host, Func<string, IOutput> open) { this.host = host; this.open = open; }
+        public HmmsimLink(BridgeHost host, Func<string, IOutput> open, Func<IGamePort> createPort)
+        {
+            this.host = host;
+            this.open = open;
+            this.createPort = createPort;
+        }
+
+        // Leaves the port plugged in when the connection ends.
+        private sealed class GameOutput : IOutput
+        {
+            private readonly IGamePort port;
+            public GameOutput(IGamePort port) { this.port = port; }
+            public void Write(string message) { port.Write(message); }
+            public void Dispose() { }
+        }
+
+        private void UpdatePort(LinkRequest request)
+        {
+            bool asked = request.Wanted && !wanted;
+            wanted = request.Wanted;
+            if (request.Port != BuiltInPort.Setting) { Unplug(); return; }
+            try
+            {
+                if (gamePort == null)
+                {
+                    if (!asked && host.Now < nextPlug) return;
+                    nextPlug = host.Now + PlugRetryMs;
+                    gamePort = createPort();
+                }
+                gamePort.Check();
+                if (gamePort.Name == null) return;
+                portError = null;
+                if (gamePort.Name == portName) return;
+                portName = gamePort.Name;
+                host.Log(Strings.Current.Format("log.port.ready", ("port", portName)));
+            }
+            catch (Exception e)
+            {
+                // Repeated attempts mostly fail for the same reason.
+                if (e.Message != portError) host.LogFailure(e.Message);
+                long next = nextPlug;
+                Unplug();
+                nextPlug = Math.Max(next, host.Now + RetryMs);
+                portError = e.Message;
+            }
+        }
+
+        private void Unplug()
+        {
+            nextPlug = 0;
+            portName = portError = null;
+            if (gamePort == null) return;
+            if (serial is GameOutput) serial = null;
+            try { gamePort.Dispose(); }
+            catch (Exception e) { host.LogFailure(e.Message); }
+            gamePort = null;
+        }
 
         public void Step(IController device, Snapshot snapshot, LinkRequest request)
         {
+            UpdatePort(request);
             UpdateEngine(device, snapshot, request);
             if (!request.Wanted || engine == null)
             {
@@ -43,12 +109,20 @@ namespace MetroBridge
             long now = host.Now;
             if (serial == null && now >= retry)
             {
-                serial = open(request.Port);
+                string name = request.Port;
+                if (request.Port != BuiltInPort.Setting) serial = open(name);
+                else
+                {
+                    if (gamePort == null) throw new InvalidOperationException(portError);
+                    if (gamePort.Name == null) return;
+                    name = gamePort.Name;
+                    serial = new GameOutput(gamePort);
+                }
                 engine.DiscardPendingPulses();
                 nextSend = 0;
                 notchSent = false;
                 host.Connected = true;
-                host.Log(Strings.Current.Format("log.serial.opened", ("port", request.Port)));
+                host.Log(Strings.Current.Format("log.serial.opened", ("port", name)));
             }
             if (serial == null || now < nextSend) return;
             string frame = host.TakeManualFrame() ?? engine.Frame(request.Switches);
@@ -57,7 +131,7 @@ namespace MetroBridge
                 serial.Write(frame);
                 notchSent = true;
                 lastFrame = frame;
-                View = View with { LastFrame = frame };
+                view = view with { LastFrame = frame };
             }
             nextSend = host.Now + request.Interval;
         }
@@ -67,14 +141,14 @@ namespace MetroBridge
             if (snapshot == null || request.Profile == null || request.Calibration.Device != device.Identity)
             {
                 engine = null;
-                View = new LinkView { LastFrame = lastFrame };
+                view = new LinkView { LastFrame = lastFrame };
                 return;
             }
             if (engine == null || activeCalibration != request.Calibration || activeProfile != request.Profile || activeDelay != request.Filter)
             {
                 engine = null;
                 try { engine = new Engine(request.Calibration, request.Profile, request.Filter); }
-                catch (InvalidOperationException) { View = new LinkView { LastFrame = lastFrame }; return; }
+                catch (InvalidOperationException) { view = new LinkView { LastFrame = lastFrame }; return; }
                 activeCalibration = request.Calibration;
                 activeProfile = request.Profile;
                 activeDelay = request.Filter;
@@ -89,7 +163,7 @@ namespace MetroBridge
                     if (engine.Brake != null) nextSend = 0;
                     engine.Detach(host.Now, serial != null && notchSent);
                 }
-                View = new LinkView
+                view = new LinkView
                 {
                     OutputPower = Text(engine.Output?.Item1), OutputBrake = Text(engine.Output?.Item2),
                     NeedsPowerSync = engine.NeedsPowerSync, LastFrame = lastFrame
@@ -108,7 +182,7 @@ namespace MetroBridge
                 catch (InvalidOperationException e) { host.LogFailure(e.Message); }
             }
             engine.Update(snapshot, host.Now);
-            View = new LinkView
+            view = new LinkView
             {
                 Power = engine.Power ?? (engine.RawPower == "P0/P4" ? "P0/P4" : null),
                 Brake = engine.Brake,
@@ -137,15 +211,15 @@ namespace MetroBridge
 
         public void Close(LinkRequest request)
         {
-            if (serial == null) return;
-            try { CloseSerial(request); }
+            try { if (serial != null) CloseSerial(request); }
             catch (Exception) { }
+            Unplug();
         }
 
         public void Reset()
         {
             engine = null;
-            View = LinkView.Empty;
+            view = LinkView.Empty;
         }
 
         private void CloseSerial(LinkRequest request)

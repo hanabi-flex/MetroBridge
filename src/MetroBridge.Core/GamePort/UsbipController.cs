@@ -1,11 +1,15 @@
+using System;
 using System.Buffers.Binary;
+using System.Collections.Generic;
 using System.ComponentModel;
+using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Win32;
 using Microsoft.Win32.SafeHandles;
 
-namespace SerialPrototype;
+namespace MetroBridge;
 
 internal sealed record ImportedDevice(int Port, string Host, string Service, string BusId, ushort VendorId, ushort ProductId, bool Events);
 
@@ -13,28 +17,28 @@ internal sealed record ImportedDevice(int Port, string Host, string Service, str
 /// The virtual USB controller of usbip-win2 0.9.8.1 (include/usbip/vhci.h). Every call except <see cref="Devices"/> names the
 /// own server, so the devices of SerialLoom and HIDMaestro stay connected.
 /// </summary>
-internal sealed class HostController : IDisposable
+internal sealed class UsbipController : IDisposable
 {
     private const string Host = "127.0.0.1";
     private const int InvalidParameter = 87, NotConnected = 1167;
     private const int LocationSize = 1100, DeviceSize = 1132, PluginSize = 1124, StopSize = 1108;
     private readonly SafeFileHandle handle;
 
-    private HostController(SafeFileHandle handle, string path) { this.handle = handle; Path = path; }
+    private UsbipController(SafeFileHandle handle, string path) { this.handle = handle; Path = path; }
 
     public string Path { get; }
 
-    public static HostController Open()
+    public static UsbipController Open()
     {
         var id = new Guid("B4030C06-DC5F-4FCC-87EB-E5515A0935C0");
         Check(CM_Get_Device_Interface_List_Size(out uint length, in id, null, 0));
         var list = new char[length];
         Check(CM_Get_Device_Interface_List(in id, null, list, length, 0));
         string[] paths = new string(list).Split('\0', StringSplitOptions.RemoveEmptyEntries);
-        if (paths.Length != 1) throw new InvalidOperationException($"{paths.Length} usbip-win2 controllers found");
+        if (paths.Length == 0) throw new InvalidOperationException(Strings.Current.Get("error.usbip"));
         var handle = CreateFile(paths[0], 0xC0000000, 3, IntPtr.Zero, 3, 0x80, IntPtr.Zero);
         if (handle.IsInvalid) throw new Win32Exception();
-        return new HostController(handle, paths[0]);
+        return new UsbipController(handle, paths[0]);
 
         static void Check(uint result) { if (result != 0) throw new InvalidOperationException($"configuration manager error {result}"); }
     }

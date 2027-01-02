@@ -1,19 +1,23 @@
+using System;
 using System.Buffers.Binary;
+using System.Collections.Generic;
+using System.Linq;
 using System.Net.Sockets;
 using System.Text;
+using System.Threading;
+using MetroBridge;
 
-namespace SerialPrototype;
-
-/// <summary>Plays the driver against the real server, without touching the driver of this computer.</summary>
-internal static class SelfTest
+/// <summary>The built-in port without the driver: these tests play the driver against the real server.</summary>
+internal static class GamePortTests
 {
-    private static bool passed = true;
-
-    public static bool Run()
+    public static IEnumerable<KeyValuePair<string, Action>> All => new Dictionary<string, Action>
     {
-        Descriptors();
-        Format();
-        Check("the ports that the game lists", new[] { "COM1", "COM2", "COM11", "COM12", "LPT3" }.Select(Program.GameLists).SequenceEqual([false, true, true, false, false]));
+        ["game port descriptors, port range and test frames"] = () => { Descriptors(); Format(); },
+        ["game port server: USB requests, frames, cancelled reads and sleep"] = Server
+    };
+
+    private static void Server()
+    {
         var device = new SerialDevice("TEST0001", _ => { });
         using var server = new UsbipServer(device, 0, _ => { });
         server.Start();
@@ -28,8 +32,6 @@ internal static class SelfTest
         for (int i = 0; i < 100 && server.Connected; i++) Thread.Sleep(20);
         Check("a lost connection closes the port", !server.Connected && !device.PortOpen);
         using (var client = new Client(server.Port, UsbipServer.BusId)) Check("the device can be connected again", client.Status == 0);
-        Console.WriteLine(passed ? "Self-test passed." : "Self-test FAILED.");
-        return passed;
     }
 
     private static void Descriptors()
@@ -42,8 +44,9 @@ internal static class SelfTest
 
     private static void Format()
     {
-        bool same = Enumerable.Range(0, Frames.Count).All(x => Frames.Number(Text(Frames.Numbered(x)).TrimEnd(';')) == x);
-        Check("every test frame is recognised", same && Frames.Number("PowerNotch=1.0,BrakeNot") < 0 && Text(Frames.Numbered(66)) == "PowerNotch=2.5,BrakeNotch=1;");
+        Check("the ports that the game lists", new[] { "COM1", "COM2", "COM11", "COM12", "LPT3" }.Select(BuiltInPort.GameLists).SequenceEqual([false, true, true, false, false]));
+        bool same = Enumerable.Range(0, NumberedFrames.Count).All(x => NumberedFrames.Number(Text(NumberedFrames.Numbered(x)).TrimEnd(';')) == x);
+        Check("every test frame is recognised", same && NumberedFrames.Number("PowerNotch=1.0,BrakeNot") < 0 && Text(NumberedFrames.Numbered(66)) == "PowerNotch=2.5,BrakeNotch=1;");
     }
 
     private static void Traffic(Client client, SerialDevice device)
@@ -57,39 +60,39 @@ internal static class SelfTest
         var written = client.Control([0x21, 0x20, 0, 0, 0, 0, 7, 0], 7, settings);
         Check("the line settings", written is { Status: 0, Length: 7 } && device.LineCoding == "115200 8N1" && client.Control([0xA1, 0x21, 0, 0, 0, 0, 7, 0], 7).Data.SequenceEqual(settings));
 
-        device.Offer(Frames.Numbered(1));
+        device.Offer(NumberedFrames.Numbered(1));
         Check("nothing is kept for a closed port", device.Dropped == 1);
         uint notify = client.Submit(CdcDescriptors.Notify, true, 16);
         Check("the line state is reported", client.Receive() is var state && state.Sequence == notify && state.Data.Length == 10 && state.Data[8] == 3);
         notify = client.Submit(CdcDescriptors.Notify, true, 16);
         uint read = client.Submit(CdcDescriptors.DataIn, true, 4096);
         WaitFor(() => device.PortOpen);
-        device.Offer(Frames.Numbered(2));
+        device.Offer(NumberedFrames.Numbered(2));
         var frame = client.Receive();
-        Check("a frame arrives whole", frame.Sequence == read && Text(frame.Data) == Text(Frames.Numbered(2)));
+        Check("a frame arrives whole", frame.Sequence == read && Text(frame.Data) == Text(NumberedFrames.Numbered(2)));
 
         // The driver cancelled the read although the reply was on its way, because the buffer of the program was full.
         Check("a crossed cancel is answered", client.Unlink(read).Status == 0);
-        device.Offer(Frames.Numbered(3));
-        device.Offer(Frames.Numbered(4));
+        device.Offer(NumberedFrames.Numbered(3));
+        device.Offer(NumberedFrames.Numbered(4));
         Check("the port stays open while only the read is cancelled", device.PortOpen);
         client.Submit(CdcDescriptors.DataIn, true, 4096);
-        Check("the cancelled frame comes first", Text(client.Receive().Data) == Text(Frames.Numbered(2)) && device.Resent == 1);
+        Check("the cancelled frame comes first", Text(client.Receive().Data) == Text(NumberedFrames.Numbered(2)) && device.Resent == 1);
         client.Submit(CdcDescriptors.DataIn, true, 10);
         client.Submit(CdcDescriptors.DataIn, true, 4096);
-        Check("then the newest frame, also in parts", Text(client.Receive().Data) + Text(client.Receive().Data) == Text(Frames.Numbered(4)) && device.Replaced == 1);
+        Check("then the newest frame, also in parts", Text(client.Receive().Data) + Text(client.Receive().Data) == Text(NumberedFrames.Numbered(4)) && device.Replaced == 1);
 
         uint write = client.Submit(CdcDescriptors.DataOut, false, 3, [1, 2, 3]);
         Check("writes are accepted", client.Receive() is var reply && reply.Sequence == write && reply.Length == 3 && device.ReceivedBytes == 3);
 
         read = client.Submit(CdcDescriptors.DataIn, true, 4096);
         Check("a waiting read is cancelled", client.Unlink(read).Status == -104 && device.PortOpen);
-        device.Offer(Frames.Numbered(5));
+        device.Offer(NumberedFrames.Numbered(5));
         Check("cancelling both closes the port", client.Unlink(notify).Status == -104 && !device.PortOpen);
         client.Submit(CdcDescriptors.DataIn, true, 4096);
         WaitFor(() => device.PortOpen);
-        device.Offer(Frames.Numbered(6));
-        Check("the next program gets no old frame", Text(client.Receive().Data) == Text(Frames.Numbered(6)));
+        device.Offer(NumberedFrames.Numbered(6));
+        Check("the next program gets no old frame", Text(client.Receive().Data) == Text(NumberedFrames.Numbered(6)));
 
         // The port is closed right after the line state was delivered: only the read is left to cancel.
         client.Submit(CdcDescriptors.Notify, true, 16);
@@ -114,8 +117,7 @@ internal static class SelfTest
 
     private static void Check(string name, bool result)
     {
-        passed &= result;
-        Console.WriteLine($"{(result ? "ok  " : "FAIL")} {name}");
+        if (!result) throw new Exception(name);
     }
 
     private readonly record struct Answer(uint Sequence, int Status, int Length, byte[] Data);

@@ -200,12 +200,35 @@ H01에서 드라이버가 알려 준 목록 크기는 실제의 약 두 배였�
 - 고친 빌드에서는 세 번째 포트에 꽂자 HID와 USB 항목을 자동으로 추가했다. 다시 꽂은 뒤 Steam에는 보이지 않았고, 새로 고침을 누르자 MetroBridge에 입력이 들어왔다.
 - 옵션을 끄면서 항목을 지우자 프로그램 1개와 두 포트의 장치 항목 4개가 사라졌다. 남은 목록과 숨기기 상태는 시험 전에 읽은 것과 같았다.
 
+## 내장 COM 포트 시험
+
+내장 포트는 배포판에서 숨겨져 있다. 실제 드라이버 시험은 시험용 USB ID로 빌드해서 진행했다.
+
+| ID | 항목 | 상태 |
+|---|---|---|
+| A29 | 드라이버 없이 서버 시험: USB 요청, 프레임, 취소된 읽기, 절전 뒤 상태, 게임이 고를 수 있는 번호 | PASS |
+| A30 | 가짜 포트로 작업 스레드 시험: 이름 대기, 연결 해제 뒤 유지, JRETS와 다른 포트 선택, 실패와 재시도, 종료 | PASS |
+| A31 | GUI 시험에서 포트 준비, 고르기, 번호 변경, 다시 고르기, 송신 안내 표시 | PASS |
+| A32 | 배포용 빌드에서 내장 포트 사용 거부 | PASS |
+| D01 | 실제 드라이버: 수신, 읽기 취소, 일시 정지, 분리, 끊긴 포트, 연결 끊김, 강제 종료 | PASS |
+| D02 | 실제 드라이버와 MetroBridge의 작업 스레드: 연결 전 포트 생성, P1과 P2, 연결 해제 노치, JRETS 선택, 종료할 때 마지막 노치 | PASS |
+| D03 | `MetroBridge.exe`를 실행하는 동안 COM3이 있고, 끝내면 드라이버에 남는 장치가 없음 | PASS |
+| H01 | Hmmsim Metro에서 내장 포트 선택, 화면 안내, 역행과 제동, 연결 해제 후 재연결 | PASS |
+| H02 | 게임과 MetroBridge를 켠 채 절전했다가 깨운 뒤 다시 연결 | PASS (1회) |
+| H03 | Windows 11 | NOT TESTED |
+
+2027-01-02에 Windows 10 22H2에서 관리자 권한 없이 D01\~D03을 진행했다. D01과 D02에서는 진단 도구가 게임 대신 COM3을 열었고, D02의 컨트롤러는 가상 장치다. 시제품으로 한 게임과 절전 시험은 [조사 문서](DRIVERS.md#시제품-결과)에 있다.
+
+같은 날 실제 컨트롤러와 Hmmsim Metro로 H01과 H02를 약 20분 동안 진행했다. 절전할 때 컨트롤러 입력이 끊겨 MetroBridge의 연결이 해제되었고, 깨운 뒤 사용자가 다시 연결하고 P0을 동기화했다. 내장 포트는 COM3으로 유지되었다. 깨운 뒤 게임에서 포트를 다시 골랐는지는 기록하지 않았다.
+
 ## 진단 명령
 
 소스에서 빌드하면 만들어지는 진단 도구다. .NET 10 Runtime이 필요하다. Windows PowerShell에서 `dist\tools` 폴더 기준:
 
 - .\MetroBridge.Tests.exe devices : 장치 열거
 - .\MetroBridge.Tests.exe hidhide : HidHide의 현재 설정과 자동 설정이 바꿀 내용을 표시. 쓰지 않음
+- .\MetroBridge.Tests.exe port info : usbip-win2에 꽂힌 가상 장치와 내장 포트 표시. 아무것도 바꾸지 않음
+- .\MetroBridge.Tests.exe port test : 실제 드라이버로 내장 포트 시험. 시험용 USB ID로 빌드해야 하며 MetroBridge를 끝낸 뒤 실행. 인수 없이 port만 입력하면 나머지 명령 표시
 - .\MetroBridge.Tests.exe monitor 0 : 장치 0 원시 변화 기록 (Ctrl+C 종료)
 - 실제 P0/B0 위치에서 .\MetroBridge.Tests.exe live 30 p0 : 30초 동안 HID 보정과 생성 프레임을 기록. p0 인수는 실제 물리 P0의 명시적 확인 의미다.
 - .\MetroBridge.Tests.exe probe "vid_0925&pid_8888" 30 : 원시 HID 보고서 30개 출력

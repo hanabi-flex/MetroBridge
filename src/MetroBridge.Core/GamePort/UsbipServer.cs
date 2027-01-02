@@ -1,9 +1,12 @@
+using System;
 using System.Buffers.Binary;
+using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using System.Threading;
 
-namespace SerialPrototype;
+namespace MetroBridge;
 
 /// <summary>Offers one <see cref="SerialDevice"/> over USB/IP 1.1.1 on the loopback address only.</summary>
 internal sealed class UsbipServer : IDisposable

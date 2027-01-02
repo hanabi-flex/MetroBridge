@@ -27,6 +27,7 @@ public sealed partial class DrivePage : Page
             loading = true;
             foreach (var box in new[] { DsdBox, ReverserBox }) Reselect(box);
             loading = false;
+            ShowSettings();
         });
         bridge.SettingsChanged += ShowSettings;
         bridge.StatusUpdated += ShowStatus;
@@ -34,6 +35,10 @@ public sealed partial class DrivePage : Page
     }
 
     public Strings Strings => App.Strings;
+    /// <summary>A choice of the port list. The built-in port has a name that follows the language.</summary>
+    private sealed record PortItem(string Port, string Label) { public override string ToString() => Label; }
+
+    private bool UsesBuiltInPort => bridge.Settings.Port == BuiltInPort.Setting;
     private bool IsJrets => bridge.Settings.Target == GameTarget.Jrets;
 
     internal static void Reselect(ComboBox box)
@@ -58,12 +63,17 @@ public sealed partial class DrivePage : Page
             DeviceBox.ItemsSource = devices;
             DeviceBox.SelectedItem = devices.FirstOrDefault(x => x.Identity == bridge.Host.Selected?.Identity);
 
-            var ports = SerialPort.GetPortNames().Distinct().OrderBy(x => x.Length).ThenBy(x => x).ToList();
+            // The port that MetroBridge offers to the game is not one it could send through.
+            string own = BuiltInPort.CurrentName;
+            var ports = SerialPort.GetPortNames().Distinct().Where(x => x != own).OrderBy(x => x.Length).ThenBy(x => x).ToList();
             // Keep showing the saved port while its virtual pair is not running.
-            if (!string.IsNullOrEmpty(settings.Port) && !ports.Contains(settings.Port)) ports.Insert(0, settings.Port);
+            if (!string.IsNullOrEmpty(settings.Port) && !UsesBuiltInPort && !ports.Contains(settings.Port)) ports.Insert(0, settings.Port);
             if (string.IsNullOrEmpty(settings.Port) && ports.Count > 0 && !bridge.Status.Busy) bridge.Try(() => bridge.Host.Change(x => x.Port = ports[0]));
-            PortBox.ItemsSource = ports;
-            PortBox.SelectedItem = settings.Port;
+            var items = ports.Select(x => new PortItem(x, x)).ToList();
+            if (BuiltInPort.Available || UsesBuiltInPort) items.Add(new PortItem(BuiltInPort.Setting, Strings.Get("drive.port.builtin")));
+            PortBox.PlaceholderText = Strings.Get(items.Count == 0 ? "drive.port.placeholder" : "drive.port.select");
+            PortBox.ItemsSource = items;
+            PortBox.SelectedItem = items.FirstOrDefault(x => x.Port == settings.Port);
 
             ProfileBox.ItemsSource = settings.Profiles.Select(x => x.Name).ToList();
             ProfileBox.SelectedItem = settings.ProfileName;
@@ -91,7 +101,9 @@ public sealed partial class DrivePage : Page
         ConnectButton.Content = bridge.NeedsElevation ? Strings.Get("drive.button.connect.admin") : Strings.Get("drive.button.connect");
         SyncButton.IsEnabled = status.InputPresent;
 
-        bool sending = jrets ? view.Synchronized : status.Connected && view.OutputPower != null;
+        bool sending = jrets ? view.Synchronized : status.Connected && view.OutputPower != null && (!UsesBuiltInPort || view.PortState == GamePortState.Open);
+        string port = DescribePort(view);
+        if (PortCard.Description as string != port) PortCard.Description = port;
         ActiveDot.Visibility = sending ? Visibility.Visible : Visibility.Collapsed;
         WaitingDot.Visibility = status.Busy && !sending ? Visibility.Visible : Visibility.Collapsed;
         IdleDot.Visibility = status.Busy ? Visibility.Collapsed : Visibility.Visible;
@@ -102,13 +114,25 @@ public sealed partial class DrivePage : Page
     private (string, string) DescribeHmmsim(BridgeStatus status)
     {
         if (!status.Busy) return (Strings.Get("drive.status.idle.title"), Strings.Get("drive.status.idle.hmmsim"));
-        if (!status.Requested) return (Strings.Get("drive.status.closing.title"), bridge.Settings.Port);
-        if (!status.Connected) return (Strings.Get("drive.status.opening.title"), Strings.Format("drive.status.opening.hmmsim", ("port", bridge.Settings.Port)));
+        string port = !UsesBuiltInPort ? bridge.Settings.Port : status.View.PortName ?? Strings.Get("drive.port.builtin");
+        if (!status.Requested) return (Strings.Get("drive.status.closing.title"), port);
+        if (!status.Connected) return (Strings.Get("drive.status.opening.title"), UsesBuiltInPort ? DescribePort(status.View) : Strings.Format("drive.status.opening.hmmsim", ("port", port)));
         if (!status.InputPresent) return (Strings.Get("drive.status.waiting.title"), status.View.OutputBrake != null
             ? Strings.Get("drive.status.waiting.emergency")
             : Strings.Get("drive.status.waiting.settle"));
         if (status.View.OutputPower == null) return (Strings.Get("drive.status.standby.title"), status.View.NeedsPowerSync ? Strings.Get("drive.status.standby.sync") : Strings.Get("input.settling"));
-        return (Strings.Get("drive.status.sending.hmmsim"), bridge.Settings.Port + " · " + bridge.Settings.ProfileName);
+        if (UsesBuiltInPort && status.View.PortState != GamePortState.Open) return (Strings.Get("drive.status.game.title"), DescribePort(status.View));
+        return (Strings.Get("drive.status.sending.hmmsim"), port + " · " + bridge.Settings.ProfileName);
+    }
+
+    // Says what to do next, because the game has to be told which port to open.
+    private string DescribePort(LinkView view)
+    {
+        if (!UsesBuiltInPort) return Strings.Get("drive.port.desc");
+        if (view.PortError != null) return view.PortError;
+        if (view.PortName == null) return Strings.Get("drive.port.preparing");
+        string key = view.PortState switch { GamePortState.Open => "drive.port.open", GamePortState.Stalled => "drive.port.stalled", _ => BuiltInPort.GameLists(view.PortName) ? "drive.port.choose" : "drive.port.range" };
+        return Strings.Format(key, ("port", view.PortName));
     }
 
     private (string, string) DescribeJrets(BridgeStatus status)
@@ -150,7 +174,7 @@ public sealed partial class DrivePage : Page
 
     private void OnPortChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (!loading && PortBox.SelectedItem is string port) bridge.Change(x => x.Port = port, false);
+        if (!loading && PortBox.SelectedItem is PortItem item) bridge.Change(x => x.Port = item.Port, false);
     }
 
     private void OnProfileChanged(object sender, SelectionChangedEventArgs e)

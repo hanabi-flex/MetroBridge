@@ -44,8 +44,19 @@ internal static class SmokeTest
         public void Dispose() { }
     }
 
+    private sealed partial class SimulatedPort : IGamePort
+    {
+        public static volatile string Number;
+        public static volatile GamePortState Use;
+        public string Name => Number;
+        public GamePortState State => Use;
+        public void Check() { }
+        public void Write(string frame) => Protocol.Validate(frame);
+        public void Dispose() { }
+    }
+
     public static BridgeService CreateBridge() => new(Temporary,
-        settings => new BridgeHost(settings, () => new IController[] { Controller }, port => new NullOutput(), () => new NullOutput(), () => true));
+        settings => new BridgeHost(settings, () => new IController[] { Controller }, port => new NullOutput(), () => new NullOutput(), () => true, () => new SimulatedPort()));
 
     // Holds the settings in memory, so that the test never changes those of the computer.
     private sealed partial class SimulatedHidHide : IHidHideControl
@@ -107,6 +118,8 @@ internal static class SmokeTest
             bridge.Disconnect();
             await Until(() => !bridge.Status.Busy, "Hmmsim disconnection");
 
+            await CheckBuiltInPortAsync(window, folder);
+
             bridge.Change(x => x.Target = GameTarget.Jrets);
             Controller.Move("B8");
             await ShowAsync(window, "Drive", folder, "Idle-Jrets");
@@ -137,6 +150,39 @@ internal static class SmokeTest
         try { Directory.Delete(Temporary, true); }
         catch (IOException) { }
         Environment.Exit(Failure == null ? 0 : 1);
+    }
+
+    // The instructions change with what the game does with the port.
+    private static async Task CheckBuiltInPortAsync(MainWindow window, string folder)
+    {
+        var bridge = App.Bridge;
+        bridge.Change(x => x.Port = BuiltInPort.Setting);
+        Controller.Move("P1");
+        await ShowAsync(window, "Drive", folder, "Port-Preparing");
+        Require(Texts(window.RootElement).Contains(Strings.Current.Get("drive.port.preparing")), "built-in port without a name");
+        foreach (var (number, use, key) in new[]
+        {
+            ("COM4", GamePortState.Waiting, "drive.port.choose"), ("COM14", GamePortState.Waiting, "drive.port.range"),
+            ("COM4", GamePortState.Stalled, "drive.port.stalled"), ("COM4", GamePortState.Open, "drive.port.open")
+        })
+        {
+            (SimulatedPort.Number, SimulatedPort.Use) = (number, use);
+            await Until(() => bridge.Status.View.PortName == number && bridge.Status.View.PortState == use, key);
+            await ShowAsync(window, "Drive", folder, key);
+            Require(Texts(window.RootElement).Contains(Strings.Current.Format(key, ("port", number))), key);
+        }
+        SimulatedPort.Use = GamePortState.Waiting;
+        Require(bridge.Connect(), "built-in port connection");
+        await Until(() => bridge.Status.Connected, "built-in port connected");
+        await ShowAsync(window, "Drive", folder, "Port-Connected-Waiting");
+        Require(Texts(window.RootElement).Contains(Strings.Current.Get("drive.status.game.title")), "waiting for the game");
+        SimulatedPort.Use = GamePortState.Open;
+        await Until(() => bridge.Status.View.PortState == GamePortState.Open, "opened by the game");
+        await ShowAsync(window, "Drive", folder, "Port-Connected-Open");
+        Require(Texts(window.RootElement).Contains(Strings.Current.Get("drive.status.sending.hmmsim")), "sending through the built-in port");
+        bridge.Disconnect();
+        await Until(() => !bridge.Status.Busy, "built-in port disconnection");
+        bridge.Change(x => x.Port = "COM10");
     }
 
     // Every page is open by now, so this also covers text that was shown before the language changed.

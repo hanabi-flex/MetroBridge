@@ -53,6 +53,17 @@ internal static class BridgeHostTests
         public void Dispose() { Interlocked.Increment(ref rig.PadClosed); }
     }
 
+    private sealed class FakeGamePort : IGamePort
+    {
+        private readonly Rig rig;
+        public FakeGamePort(Rig rig) { this.rig = rig; }
+        public string Name => rig.PortName;
+        public GamePortState State => rig.PortState;
+        public void Check() { if (rig.PortLost) throw new IOException("Simulated port loss"); }
+        public void Write(string frame) { lock (rig.Frames) rig.Frames.Add(Protocol.Validate(frame)); }
+        public void Dispose() { Interlocked.Increment(ref rig.Unplugged); }
+    }
+
     private sealed class Rig : IDisposable
     {
         public static readonly Calibration Measured = Calibration.MeasuredHid("one");
@@ -64,15 +75,20 @@ internal static class BridgeHostTests
         public readonly List<NotchCommand> Sent = new List<NotchCommand>();
         public JretsAction Actions;
         public Tuple<NotchCommand, JretsAction> Last;
-        public int SerialOpened, SerialClosed, PadOpened, PadClosed;
+        public int SerialOpened, SerialClosed, PadOpened, PadClosed, PlugFailures, Plugged, Unplugged;
+        // The built-in port. Windows gives it a name a moment after it was plugged in.
+        public volatile string PortName = "COM4";
+        public volatile GamePortState PortState;
+        public volatile bool PlugFails, PortLost;
         // Opening a port or pad waits for this, to check what happens while it is still opening.
         public readonly ManualResetEventSlim Opening = new ManualResetEventSlim(true);
         public volatile bool SerialFails, OpenFails, PadFails, Foreground = true;
         public readonly BridgeHost Host;
         public readonly List<string> Log = new List<string>();
 
-        public Rig(GameTarget target, Action<Settings> configure = null)
+        public Rig(GameTarget target, Action<Settings> configure = null, Action<Rig> prepare = null)
         {
+            prepare?.Invoke(this);
             var plain = new Profile();
             var settings = new Settings { Target = target, Port = "COM-TEST", Profiles = new List<Profile> { plain }, ProfileName = plain.Name };
             configure?.Invoke(settings);
@@ -92,7 +108,13 @@ internal static class BridgeHostTests
                     Opening.Wait();
                     return new FakePad(this);
                 },
-                () => Foreground);
+                () => Foreground,
+                () =>
+                {
+                    if (PlugFails) { Interlocked.Increment(ref PlugFailures); throw new IOException("Simulated plug failure"); }
+                    Interlocked.Increment(ref Plugged);
+                    return new FakeGamePort(this);
+                });
             Host.RefreshDevices();
             Host.Start();
         }
@@ -307,6 +329,62 @@ internal static class BridgeHostTests
             Wait(() => !rig.Host.Status.Connected, "write failure closes port");
             rig.SerialFails = false;
             Wait(() => rig.Host.Status.Connected, "connected after write failure");
+        },
+        ["host built-in port stays plugged in while it is chosen"] = () =>
+        {
+            using var rig = new Rig(GameTarget.Hmmsim, s => { s.Port = BuiltInPort.Setting; s.SendOnDisconnect = true; }, x => x.PortName = null);
+            Wait(() => rig.Plugged == 1, "plugged in without a connection");
+            SynchronizeHmmsim(rig);
+            rig.Host.Connect();
+            Thread.Sleep(150);
+            True(!rig.Host.Status.Connected && rig.Host.Status.Busy && rig.Host.Status.View.PortName == null, "waits for the name");
+            rig.PortName = "COM4";
+            Wait(() => rig.LastFrame == "PowerNotch=0,BrakeNotch=0;", "frame");
+            True(rig.Host.Status.View.PortName == "COM4" && rig.Host.Status.View.PortState == GamePortState.Waiting && rig.Logged("COM4"), "name shown");
+            foreach (var state in new[] { GamePortState.Open, GamePortState.Stalled })
+            {
+                rig.PortState = state;
+                Wait(() => rig.Host.Status.View.PortState == state, state + " shown");
+            }
+            rig.Host.Disconnect();
+            Wait(() => !rig.Host.Status.Busy, "disconnected");
+            True(rig.LastFrame == "PowerNotch=0,BrakeNotch=9;" && rig.Unplugged == 0 && rig.SerialOpened == 0, "disconnect notch, and the game keeps its port");
+            rig.Host.Connect();
+            Wait(() => rig.Host.Status.Connected, "connected again");
+            rig.Present = null;
+            Wait(() => !rig.Host.Status.Busy, "input lost");
+            Thread.Sleep(150);
+            True(rig.Plugged == 1 && rig.Unplugged == 0 && rig.Host.Status.View.PortName == "COM4", "kept without a controller");
+            rig.Host.Change(s => s.Target = GameTarget.Jrets);
+            Wait(() => rig.Unplugged == 1, "unplugged for JRETS");
+            rig.Host.Change(s => s.Target = GameTarget.Hmmsim);
+            Wait(() => rig.Plugged == 2, "plugged in again");
+            rig.Host.Change(s => s.Port = "COM-TEST");
+            Wait(() => rig.Unplugged == 2 && rig.Host.Status.View.PortName == null, "unplugged for another port");
+            rig.Host.Change(s => s.Port = BuiltInPort.Setting);
+            Wait(() => rig.Plugged == 3, "chosen again");
+            rig.Host.Dispose();
+            True(rig.Unplugged == 3, "unplugged at the end");
+        },
+        ["host built-in port failure, loss and retry"] = () =>
+        {
+            using var rig = new Rig(GameTarget.Hmmsim, s => s.Port = BuiltInPort.Setting, x => x.PlugFails = true);
+            Wait(() => rig.Host.Status.View.PortError == "Simulated plug failure", "failure shown without a connection");
+            SynchronizeHmmsim(rig);
+            int failures = rig.PlugFailures;
+            rig.Host.Connect();
+            Wait(() => !rig.Host.Status.Busy && rig.PlugFailures > failures, "tried at once and cancelled", 2000);
+            rig.Host.Change(s => s.Reconnect = true);
+            rig.PlugFails = false;
+            rig.Host.Connect();
+            Wait(() => rig.LastFrame != null && rig.Host.Status.View.PortError == null, "connected");
+            rig.PortLost = true;
+            Wait(() => !rig.Host.Status.Connected && rig.Host.Status.View.PortError == "Simulated port loss" && rig.Logged("Simulated port loss"), "loss shown");
+            rig.PortLost = false;
+            lock (rig.Frames) rig.Frames.Clear();
+            Wait(() => rig.Host.Status.Connected && rig.LastFrame != null, "connected again", 8000);
+            rig.Host.Dispose();
+            True(rig.Plugged >= 2 && rig.Plugged == rig.Unplugged, "every port was unplugged");
         },
         ["host target switch is blocked while connected"] = () =>
         {
