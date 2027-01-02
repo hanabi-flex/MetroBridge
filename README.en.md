@@ -2,7 +2,7 @@
 
 [한국어](README.md) | **English** | [日本語](README.ja.md)
 
-MetroBridge is a Windows program that lets you drive Hmmsim Metro and JR EAST Train Simulator (JRETS) with the TAITO SLPH-00051, a train controller for the PlayStation. It reads the power and brake handles and the buttons, and turns them into signals the game accepts.
+MetroBridge is a Windows program that lets you drive Hmmsim Metro and JR EAST Train Simulator (JRETS) with the TAITO SLPH-00051, a Densha de GO! controller for the PlayStation. It reads the power and brake handles and the buttons, and turns them into signals the game accepts.
 
 ![Drive page](docs/images/en/drive.png)
 

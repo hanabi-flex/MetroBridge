@@ -2,7 +2,7 @@
 
 [한국어](README.md) | [English](README.en.md) | **日本語**
 
-PlayStation用の電車コントローラーTAITO SLPH-00051で、Hmmsim MetroとJR EAST Train Simulator(JRETS)を運転できるようにするWindowsプログラムです。コントローラーの力行・ブレーキハンドルとボタンを読み取り、ゲームが受け取れる信号に変換します。
+PlayStation用の電車でGO!コントローラーTAITO SLPH-00051で、Hmmsim MetroとJR EAST Train Simulator(JRETS)を運転できるようにするWindowsプログラムです。コントローラーの力行・ブレーキハンドルとボタンを読み取り、ゲームが受け取れる信号に変換します。
 
 ![運転画面](docs/images/ja/drive.png)
 
