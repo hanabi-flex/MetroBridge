@@ -2,7 +2,7 @@
 
 **한국어** | [English](README.en.md) | [日本語](README.ja.md)
 
-PlayStation용 전차 컨트롤러 TAITO SLPH-00051로 Hmmsim Metro와 JR EAST Train Simulator(JRETS)를 운전할 수 있게 해 주는 Windows 프로그램입니다. 컨트롤러의 역행·제동 핸들과 버튼을 읽어 게임이 받는 신호로 바꿉니다.
+PlayStation용 전차로GO! 컨트롤러 TAITO SLPH-00051로 Hmmsim Metro와 JR EAST Train Simulator(JRETS)를 운전할 수 있게 해 주는 Windows 프로그램입니다. 컨트롤러의 역행·제동 핸들과 버튼을 읽어 게임이 받는 신호로 바꿉니다.
 
 ![운전 화면](docs/images/ko/drive.png)
 
