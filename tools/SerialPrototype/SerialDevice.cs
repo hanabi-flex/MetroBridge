@@ -16,7 +16,7 @@ internal sealed class SerialDevice(string serial, Action<string> log)
     private Action<byte[]> send;
     private byte[] lineCoding = [0x80, 0x25, 0, 0, 0, 0, 8];
     private byte configuration;
-    private bool notifyRunning, linesReported;
+    private bool linesReported;
     // Data that already went out once, or the rest of a frame that did not fit. It goes before the next frame.
     private byte[] first;
     private byte[] waiting;
@@ -39,7 +39,7 @@ internal sealed class SerialDevice(string serial, Action<string> log)
     {
         reads.Clear();
         notifications.Clear();
-        PortOpen = notifyRunning = linesReported = false;
+        PortOpen = linesReported = false;
         first = waiting = null;
         lastRead = null;
         lastNotification = null;
@@ -52,7 +52,7 @@ internal sealed class SerialDevice(string serial, Action<string> log)
         lock (sync)
         {
             if (!PortOpen) { Dropped++; return; }
-            if (waiting != null) Replaced++;
+            if (waiting != null && Replaced++ == 0) log("the program does not read; only the newest frame is kept");
             waiting = frame;
             CompleteReads();
         }
@@ -80,7 +80,6 @@ internal sealed class SerialDevice(string serial, Action<string> log)
                     break;
                 case CdcDescriptors.Notify when request.In:
                     Open();
-                    notifyRunning = true;
                     notifications.Add((request.Sequence, request.Length));
                     ReportLines();
                     break;
@@ -107,19 +106,14 @@ internal sealed class SerialDevice(string serial, Action<string> log)
             bool removed = reads.RemoveAll(x => x.Sequence == victim) > 0;
             bool readCancelled = crossed || removed;
             bool notifyRemoved = notifications.RemoveAll(x => x.Sequence == victim) > 0;
-            bool notifyCancelled = notifyRemoved || lastNotification == victim;
-            if (notifyCancelled && notifications.Count == 0) notifyRunning = false;
-            if ((readCancelled || notifyCancelled) && PortOpen && reads.Count == 0)
+            // While its buffer is full, usbser.sys cancels only its read and keeps asking for notifications. It asks for neither
+            // once the port is closed.
+            if ((readCancelled || notifyRemoved || lastNotification == victim) && PortOpen && reads.Count == 0 && notifications.Count == 0)
             {
-                // usbser.sys also cancels its read while its buffer is full, but the notifications only when the port is closed.
-                if (notifyRunning) log("the program does not read; only the newest frame is kept");
-                else
-                {
-                    PortOpen = linesReported = false;
-                    first = waiting = null;
-                    lastRead = null;
-                    log("the port was closed");
-                }
+                PortOpen = linesReported = false;
+                first = waiting = null;
+                lastRead = null;
+                log("the port was closed");
             }
             var message = Header(4, sequence);
             BinaryPrimitives.WriteInt32BigEndian(message.AsSpan(20), removed || notifyRemoved ? ConnectionReset : 0);

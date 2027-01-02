@@ -15,8 +15,15 @@ internal static class SelfTest
         Format();
         var device = new SerialDevice("TEST0001", _ => { });
         using var server = new UsbipServer(device, 0, _ => { });
+        server.Start();
+        using var silent = new TcpClient("127.0.0.1", server.Port);
         using (var client = new Client(server.Port, "9-9")) Check("an unknown device is refused", client.Status == 4);
-        using (var client = new Client(server.Port, UsbipServer.BusId)) Traffic(client, device);
+        using (var client = new Client(server.Port, UsbipServer.BusId))
+        {
+            Traffic(client, device);
+            using var second = new Client(server.Port, UsbipServer.BusId);
+            Check("a second connection is refused as busy", second.Status == 2 && server.Connected);
+        }
         for (int i = 0; i < 100 && server.Connected; i++) Thread.Sleep(20);
         Check("a lost connection closes the port", !server.Connected && !device.PortOpen);
         using (var client = new Client(server.Port, UsbipServer.BusId)) Check("the device can be connected again", client.Status == 0);
@@ -76,12 +83,20 @@ internal static class SelfTest
 
         read = client.Submit(CdcDescriptors.DataIn, true, 4096);
         Check("a waiting read is cancelled", client.Unlink(read).Status == -104 && device.PortOpen);
-        Check("cancelling both closes the port", client.Unlink(notify).Status == -104 && !device.PortOpen);
         device.Offer(Frames.Numbered(5));
+        Check("cancelling both closes the port", client.Unlink(notify).Status == -104 && !device.PortOpen);
         client.Submit(CdcDescriptors.DataIn, true, 4096);
         WaitFor(() => device.PortOpen);
         device.Offer(Frames.Numbered(6));
         Check("the next program gets no old frame", Text(client.Receive().Data) == Text(Frames.Numbered(6)));
+
+        // The port is closed right after the line state was delivered: only the read is left to cancel.
+        client.Submit(CdcDescriptors.Notify, true, 16);
+        client.Receive();
+        read = client.Submit(CdcDescriptors.DataIn, true, 4096);
+        Check("closing early is noticed", client.Unlink(read).Status == -104 && !device.PortOpen);
+        client.Submit(CdcDescriptors.DataIn, true, 4096);
+        WaitFor(() => device.PortOpen);
     }
 
     private static void WaitFor(Func<bool> condition) { for (int i = 0; i < 200 && !condition(); i++) Thread.Sleep(10); }

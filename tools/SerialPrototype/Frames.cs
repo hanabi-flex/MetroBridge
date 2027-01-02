@@ -52,7 +52,7 @@ internal sealed class FrameCheck
         {
             if (character != ';') { rest.Append(character); continue; }
             int number = Frames.Number(rest.ToString());
-            if (number < 0) { Damaged++; Console.WriteLine($"  damaged: '{rest}'"); }
+            if (number < 0) { Damaged++; Program.Log($"damaged: '{rest}'"); }
             else
             {
                 Good++;

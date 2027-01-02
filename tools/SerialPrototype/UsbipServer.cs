@@ -13,54 +13,84 @@ internal sealed class UsbipServer : IDisposable
     public const int DefaultPort = 18540;
     public const string BusId = "1-1";
     private const ushort Version = 0x0111;
-    private readonly TcpListener listener;
+    private const uint Busy = 2, UnknownDevice = 4;
+    private readonly object sync = new();
+    private readonly Socket listener = new(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp) { ExclusiveAddressUse = true };
     private readonly SerialDevice device;
     private readonly Action<string> log;
     private Socket connection;
     private volatile bool stopping;
 
+    /// <summary>Reserves the port, which fails while another copy runs. Nobody can connect before <see cref="Start"/>.</summary>
     public UsbipServer(SerialDevice device, int port, Action<string> log)
     {
         this.device = device;
         this.log = log;
-        listener = new TcpListener(IPAddress.Loopback, port) { ExclusiveAddressUse = true };
-        listener.Start();
-        Port = ((IPEndPoint)listener.LocalEndpoint).Port;
-        new Thread(Accept) { IsBackground = true, Name = "USB/IP server" }.Start();
+        try { listener.Bind(new IPEndPoint(IPAddress.Loopback, port)); } catch { listener.Dispose(); throw; }
+        Port = ((IPEndPoint)listener.LocalEndPoint).Port;
     }
 
     public int Port { get; }
-    public bool Connected => connection != null;
+    public bool Connected { get { lock (sync) return connection != null; } }
+
+    public void Start()
+    {
+        listener.Listen();
+        new Thread(Accept) { IsBackground = true, Name = "USB/IP server" }.Start();
+    }
 
     public void Dispose()
     {
         stopping = true;
-        listener.Stop();
-        connection?.Dispose();
+        listener.Dispose();
+        Break();
     }
 
     /// <summary>Closes the connection without telling the driver, as a crash does.</summary>
-    public void Break() { connection?.Dispose(); }
+    public void Break() { lock (sync) connection?.Dispose(); }
 
     private void Accept()
     {
         while (!stopping)
         {
-            try
+            Socket client;
+            try { client = listener.Accept(); }
+            catch (Exception e) when (stopping || e is SocketException) { continue; }
+            // A client that stays silent must not keep the driver waiting: until it gets an answer, no program can plug in or unplug.
+            new Thread(() => Handle(client)) { IsBackground = true, Name = "USB/IP connection" }.Start();
+        }
+    }
+
+    private void Handle(Socket client)
+    {
+        try
+        {
+            client.NoDelay = true;
+            client.SendTimeout = client.ReceiveTimeout = 2000;
+            Serve(client);
+        }
+        catch (Exception e) when (stopping || e is IOException or SocketException or ObjectDisposedException or InvalidDataException)
+        {
+            if (!stopping) log($"connection ended: {e.Message}");
+        }
+        finally
+        {
+            lock (sync)
             {
-                using var client = listener.AcceptSocket();
-                client.NoDelay = true;
-                client.SendTimeout = 2000;
-                Serve(client);
+                if (connection == client) { device.Detach(); connection = null; }
             }
-            catch (Exception e) when (e is IOException or SocketException or ObjectDisposedException or InvalidDataException)
-            {
-                if (!stopping) log($"connection ended: {e.Message}");
-            }
-            finally
-            {
-                if (connection != null) { connection = null; device.Detach(); }
-            }
+            client.Dispose();
+        }
+    }
+
+    /// <summary>After a disconnect the driver may be back before the end of the old connection was noticed.</summary>
+    private bool Claim(Socket client)
+    {
+        for (int attempt = 0; ; attempt++)
+        {
+            lock (sync) if (connection == null) { connection = client; return true; }
+            if (attempt == 100) return false;
+            Thread.Sleep(10);
         }
     }
 
@@ -70,16 +100,16 @@ internal sealed class UsbipServer : IDisposable
         byte[] request = Read(stream, 8);
         if (BinaryPrimitives.ReadUInt16BigEndian(request.AsSpan(2)) != 0x8003) throw new InvalidDataException("only the import request is supported");
         string busId = Encoding.ASCII.GetString(Read(stream, 32)).TrimEnd('\0');
-        bool known = busId == BusId;
-        stream.Write(ImportReply(known));
-        if (!known) return;
-        connection = client;
-        // The device calls this under its lock, so replies never mix.
+        uint status = busId != BusId ? UnknownDevice : Claim(client) ? 0 : Busy;
+        if (status != 0) { stream.Write(ImportReply(status)); return; }
+        client.ReceiveTimeout = 0;
+        // The device calls this under its lock, so replies never mix. Requests only follow the import reply.
         device.Attach(message =>
         {
             try { stream.Write(message); }
             catch (Exception e) when (e is IOException or ObjectDisposedException) { client.Dispose(); }
         });
+        stream.Write(ImportReply(0));
         log("the driver connected");
         while (true)
         {
@@ -95,13 +125,13 @@ internal sealed class UsbipServer : IDisposable
         }
     }
 
-    private static byte[] ImportReply(bool known)
+    private static byte[] ImportReply(uint status)
     {
-        var reply = new byte[known ? 8 + 312 : 8];
+        var reply = new byte[status == 0 ? 8 + 312 : 8];
         BinaryPrimitives.WriteUInt16BigEndian(reply, Version);
         BinaryPrimitives.WriteUInt16BigEndian(reply.AsSpan(2), 3);
-        BinaryPrimitives.WriteUInt32BigEndian(reply.AsSpan(4), known ? 0u : 4u);
-        if (!known) return reply;
+        BinaryPrimitives.WriteUInt32BigEndian(reply.AsSpan(4), status);
+        if (status != 0) return reply;
         var body = reply.AsSpan(8);
         Encoding.ASCII.GetBytes("/metrobridge/" + BusId, body);
         Encoding.ASCII.GetBytes(BusId, body[256..]);

@@ -16,6 +16,7 @@ internal sealed record ImportedDevice(int Port, string Host, string Service, str
 internal sealed class HostController : IDisposable
 {
     private const string Host = "127.0.0.1";
+    private const int InvalidParameter = 87, NotConnected = 1167;
     private const int LocationSize = 1100, DeviceSize = 1132, PluginSize = 1124, StopSize = 1108;
     private readonly SafeFileHandle handle;
 
@@ -70,6 +71,7 @@ internal sealed class HostController : IDisposable
     /// <summary>Unplugs the device of the own server, if there is one.</summary>
     public bool Detach(int tcpPort)
     {
+        Settle();
         var own = Devices().Where(x => x.Host == Host && x.Service == tcpPort.ToString() && x.BusId == UsbipServer.BusId).ToList();
         foreach (var device in own)
         {
@@ -78,9 +80,23 @@ internal sealed class HostController : IDisposable
             var request = new byte[8];
             BinaryPrimitives.WriteInt32LittleEndian(request, request.Length);
             BinaryPrimitives.WriteInt32LittleEndian(request.AsSpan(4), device.Port);
-            Control(1, request, request.Length, 0);
+            try { Control(1, request, request.Length, 0); }
+            catch (Win32Exception e) when (e.NativeErrorCode == NotConnected) { }
         }
         return own.Count > 0;
+    }
+
+    /// <summary>
+    /// Waits until the driver has finished every earlier request to plug in or unplug, such as its own one after a lost
+    /// connection. It unplugs a hub port that cannot exist: the driver works through these requests in order and refuses this one.
+    /// </summary>
+    private void Settle()
+    {
+        var request = new byte[8];
+        BinaryPrimitives.WriteInt32LittleEndian(request, request.Length);
+        BinaryPrimitives.WriteInt32LittleEndian(request.AsSpan(4), int.MaxValue);
+        try { Control(1, request, request.Length, 0); }
+        catch (Win32Exception e) when (e.NativeErrorCode == InvalidParameter) { }
     }
 
     /// <summary>After a lost connection the driver keeps trying to connect again for hours. This ends it for the own server.</summary>
