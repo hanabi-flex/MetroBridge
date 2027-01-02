@@ -27,6 +27,7 @@ JRETS의 가상 컨트롤러에는 관리자 권한이 필요하다. 프로그�
 - 드라이버는 목록의 실제 길이보다 약 두 배 큰 크기를 알려 준다. 빈 문자열이 나오면 목록이 끝난 것으로 보고 뒤는 버린다. 읽은 버퍼를 다시 쓰지 않고 `MultiString`으로 새로 만든다.
 - 허용할 프로그램, 숨길 장치, 숨기기 순서로 쓴다. 목록을 쓴 뒤 다시 읽어 다르면 멈추므로 숨기기를 켜지 않는다.
 - 프로그램 경로는 `QueryFullProcessImageName`이 알려 주는 `\Device\HarddiskVolumeN\...` 형식이다. 비교할 때 대소문자를 구분하지 않는다.
+- 변환기를 꽂거나 뽑는 것은 `DeviceWatcher`로 직접 감시한다. Hmmsim을 선택한 동안 `BridgeHost`는 등록된 장치만 기다리고 장치 목록을 다시 찾지 않는다.
 - 직접 추가한 항목만 preferences.json의 `HidHideEntries`에 적어 두고, 지울 때 이 항목만 지운다.
 
 `MetroBridge.Tests.exe hidhide`는 실제 설정을 읽어 무엇을 바꿀지 보여 주고 쓰지는 않는다.

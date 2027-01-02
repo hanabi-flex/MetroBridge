@@ -157,7 +157,7 @@ If Steam also detects the real controller, the inputs can overlap. In that case,
 
 MetroBridge adds itself to the allowed applications and the USB adapter to the hidden devices, then turns on device hiding. It does not remove other entries. If device hiding was off, other devices in the list will be hidden too.
 
-It checks this every time it starts, so you do not have to change anything after installing a new version or plugging the adapter into another USB port. When you turn the option off, you can choose whether to remove the entries MetroBridge added. Device hiding stays on either way.
+It checks this every time it starts and whenever you plug in the adapter, so you do not have to change anything after installing a new version or plugging the adapter into another USB port. When you turn the option off, you can choose whether to remove the entries MetroBridge added. Device hiding stays on either way.
 
 #### Set it up yourself
 

@@ -88,8 +88,7 @@ public partial class App : Application
         Bridge.TranslateDefaultNames();
         // Before the first search, because a new version may not open the adapter until it is allowed.
         HidHide.Check();
-        // An adapter on another USB port is a new device for HidHide.
-        Bridge.Host.DevicesChanged += () => Window.DispatcherQueue.TryEnqueue(() => { HidHide.Check(); HidHide.Announce(); });
+        if (!smoke) HidHide.Watch(Window.DispatcherQueue);
         Bridge.Start(Window.DispatcherQueue);
         Window.Activate();
         if (smoke) _ = SmokeTest.RunAsync(Window, args.SkipWhile(x => x != SmokeArgument).Skip(1).FirstOrDefault(x => !x.StartsWith("--") && x != ArgumentAfter(LanguageArgument)));

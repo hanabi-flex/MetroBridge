@@ -1,11 +1,17 @@
 using System;
+using Microsoft.UI.Dispatching;
+using Windows.Devices.Enumeration;
 
 namespace MetroBridge.App.Services;
 
 /// <summary>Keeps the settings of HidHide correct while the user wants that. All members are for the interface thread.</summary>
 public sealed class HidHideService(BridgeService bridge, HidHideSetup setup)
 {
+    private const string HidInterfaces = "System.Devices.InterfaceClassGuid:=\"{4D1E55B2-F16F-11CF-88CB-001111000030}\""
+        + " AND System.Devices.InterfaceEnabled:=System.StructuredQueryType.Boolean#True";
+
     private HidHideResult shown;
+    private DeviceWatcher watcher;
 
     /// <summary>The result of the last check, or null while the option is off.</summary>
     public HidHideResult Result { get; private set; }
@@ -14,6 +20,26 @@ public sealed class HidHideService(BridgeService bridge, HidHideSetup setup)
     public event Action Changed;
     /// <summary>Raised with a message for the user that is not an error.</summary>
     public event Action<string> Informed;
+
+    /// <summary>
+    /// Checks again whenever an adapter is plugged in or removed, because it is a new device for HidHide on another USB port.
+    /// The bridge does not notice that by itself while Hmmsim waits for the calibrated adapter.
+    /// </summary>
+    public void Watch(DispatcherQueue queue)
+    {
+        watcher = DeviceInformation.CreateWatcher(HidInterfaces);
+        watcher.Added += (sender, device) => Notice(device.Id);
+        watcher.Removed += (sender, device) => Notice(device.Id);
+        // Without this handler the watcher may hold back the other events.
+        watcher.Updated += (sender, device) => { };
+        watcher.Start();
+
+        void Notice(string id)
+        {
+            if (!id.Contains(Joystick.SupportedHardware, StringComparison.OrdinalIgnoreCase)) return;
+            queue.TryEnqueue(() => { Check(); Announce(); });
+        }
+    }
 
     /// <summary>Checks HidHide when the option is on. The new path of an updated program and another USB port need new entries.</summary>
     public void Check()
