@@ -170,6 +170,7 @@ public static class Tests
 		Console.OutputEncoding=System.Text.Encoding.UTF8;
 		if(args.Length>=1 && args[0]=="probe") return HidProbe.Run(args.Skip(1).ToArray());
 		if(args.Length==2 && args[0]=="jrets-diagnostic") return MetroBridge.Jrets.JretsDiagnostic.Run(args[1]);
+		if(args.Length>=1 && args[0]=="port") return GamePortDiagnostic.Main(args.Skip(1).ToArray());
 		if(args.Length==1 && args[0]=="hidhide") return HidHideTests.Preview();
 		if(args.Length==1 && args[0]=="devices")
 		{
@@ -256,6 +257,7 @@ public static class Tests
 		Check("JRETS physical decoding and 600 notch targets",MetroBridge.Jrets.JretsTests.Decoding);
 		foreach(var test in LanguageTests.All) Check(test.Key,test.Value);
 		foreach(var test in HidHideTests.All) Check(test.Key,test.Value);
+		foreach(var test in GamePortTests.All) Check(test.Key,test.Value);
 		// The host tests mostly wait on their own simulated devices, so they run side by side.
 		var hostTests=BridgeHostTests.All.Select(test=>new {test.Key,Run=System.Threading.Tasks.Task.Factory.StartNew(test.Value,System.Threading.Tasks.TaskCreationOptions.LongRunning)}).ToArray();
 		foreach(var test in hostTests) Check(test.Key,()=>test.Run.GetAwaiter().GetResult());

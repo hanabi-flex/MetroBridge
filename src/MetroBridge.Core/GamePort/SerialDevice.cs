@@ -1,7 +1,10 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Buffers.Binary;
 using System.Diagnostics;
 
-namespace SerialPrototype;
+namespace MetroBridge;
 
 internal readonly record struct Submit(uint Sequence, bool In, uint Endpoint, int Length, byte[] Setup, byte[] Data);
 
@@ -53,6 +56,7 @@ internal sealed class SerialDevice(string serial, Action<string> log)
         lastNotification = null;
         openedWithoutRead = null;
         configuration = 0;
+        LineCoding = "";
     }
 
     /// <summary>Sends a frame, or keeps it until the program reads again. Only the newest frame is kept: older ones are out of date.</summary>

@@ -20,6 +20,10 @@ namespace MetroBridge
         public string LastFrame { get; init; } = "";
         public bool Synchronized { get; init; }
         public bool GameForeground { get; init; }
+        // The built-in port: its COM name once Windows has created it, what the game does with it, and why it is missing.
+        public string PortName { get; init; }
+        public GamePortState PortState { get; init; }
+        public string PortError { get; init; }
     }
 
     public sealed record BridgeEvent(DateTime Time, string Message, bool IsFailure);

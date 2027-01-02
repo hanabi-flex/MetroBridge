@@ -33,7 +33,7 @@ if (Test-Path dist\MetroBridge) {
     try { Rename-Item dist\MetroBridge MetroBridge.old } catch { throw "dist\MetroBridge is in use. Close MetroBridge and try again. $_" }
     Remove-Item $old -Recurse -Force
 }
-& $Dotnet publish src\MetroBridge.App\MetroBridge.App.csproj -c Release -o dist\MetroBridge
+& $Dotnet publish src\MetroBridge.App\MetroBridge.App.csproj -c Release -p:TestUsbId=false -o dist\MetroBridge
 if ($LASTEXITCODE -ne 0) { throw 'Application build failed.' }
 # The program folder is what users receive, so it needs the licences of the packages in it.
 $packages = if ($env:NUGET_PACKAGES) { $env:NUGET_PACKAGES } else { Join-Path $env:USERPROFILE '.nuget\packages' }
@@ -52,7 +52,7 @@ foreach ($library in $libraries -replace '^runtimepack\.', '') {
         else { throw "$library does not say how it is licensed." }
     Set-Content ($prefix + 'LICENSE.txt') "$($library.Replace('/', ' '))`r`n$($package.projectUrl)`r`n`r`n$text" -Encoding UTF8 -NoNewline
 }
-& $Dotnet publish tests\MetroBridge.Tests\MetroBridge.Tests.csproj -c Release -o dist\tools
+& $Dotnet publish tests\MetroBridge.Tests\MetroBridge.Tests.csproj -c Release -p:TestUsbId=false -o dist\tools
 if ($LASTEXITCODE -ne 0) { throw 'Test build failed.' }
 
 # The GUI smoke test uses simulated hardware, so it can run beside the automated tests.
@@ -66,7 +66,7 @@ if ($smoke.ExitCode -ne 0) { throw 'GUI smoke test failed.' }
 
 # The installer takes the licences collected above, so it is built after the portable folder.
 if (Test-Path dist\msix) { Remove-Item dist\msix -Recurse -Force }
-& $Dotnet build src\MetroBridge.App\MetroBridge.App.csproj -c Release -p:Msix=true
+& $Dotnet build src\MetroBridge.App\MetroBridge.App.csproj -c Release -p:Msix=true -p:TestUsbId=false
 if ($LASTEXITCODE -ne 0) { throw 'Installer build failed.' }
 $built = @(Get-ChildItem dist\msix -Recurse -Filter *.msix)
 if ($built.Count -ne 1) { throw "Expected one installer, found $($built.Count)." }

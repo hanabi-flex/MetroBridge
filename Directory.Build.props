@@ -15,6 +15,9 @@
     <!-- Keeps the folders of the build computer out of the release. Symbols would still name the NuGet folder. -->
     <PathMap>$(MSBuildThisFileDirectory)=/_/</PathMap>
     <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
+    <!-- The built-in COM port needs a USB ID. Until ours is approved it only works in private test builds, which use the test ID of
+         pid.codes and must not be given to anybody: dotnet publish -p:TestUsbId=true. build.ps1 always turns this off. -->
+    <DefineConstants Condition="'$(TestUsbId)' == 'true'">$(DefineConstants);TEST_USB_ID</DefineConstants>
     <HidMaestroPath>$(MSBuildThisFileDirectory)dist\hidmaestro\</HidMaestroPath>
   </PropertyGroup>
 </Project>

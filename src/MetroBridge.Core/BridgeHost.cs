@@ -45,11 +45,11 @@ namespace MetroBridge
         public event Action DevicesChanged;
 
         public BridgeHost(Settings settings, Func<IReadOnlyList<IController>> discover = null, Func<string, IOutput> openSerial = null,
-            Func<IJretsPad> createPad = null, Func<bool> gameForeground = null)
+            Func<IJretsPad> createPad = null, Func<bool> gameForeground = null, Func<IGamePort> createPort = null)
         {
             this.settings = settings;
             this.discover = discover ?? Joystick.Discover;
-            hmmsim = new HmmsimLink(this, openSerial ?? (port => new SerialOutput(port)));
+            hmmsim = new HmmsimLink(this, openSerial ?? (port => new SerialOutput(port)), createPort ?? VirtualPort.Create);
             jrets = new JretsLink(this, createPad ?? (() => new XboxPad()), gameForeground ?? GameWindow.IsForeground);
             thread = new Thread(Work) { IsBackground = true, Name = "Input and game link" };
         }
