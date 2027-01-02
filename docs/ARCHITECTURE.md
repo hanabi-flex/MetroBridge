@@ -71,6 +71,14 @@ JRETS의 가상 컨트롤러에는 관리자 권한이 필요하다. 프로그�
 - 릴리즈할 때 `Directory.Build.props`와 `Package.appxmanifest`의 버전을 함께 바꾼다. 다르면 `build.ps1`이 멈춘다.
 - 관리자 권한으로 다시 시작할 때 설치형은 `shell:AppsFolder` 주소로 실행한다.
 
+### 자동 빌드
+
+`.github/workflows/build.yml`은 `main`이나 PR에 변경을 올릴 때마다 GitHub가 제공하는 Windows PC에서 `build.ps1`을 실행한다. 만든 ZIP과 MSIX는 서명하지 않은 채로 실행 기록에 14일 동안 보관하며, GitHub에 로그인한 사람은 누구나 받을 수 있다. 릴리즈는 만들지 않는다.
+
+- `global.json`은 더 새로운 .NET이 설치된 PC에서도 .NET 10 SDK로 빌드하게 한다. 자동 빌드의 정확한 SDK 버전은 GitHub가 설치해 둔 것에 따라 바뀔 수 있으며 실행 기록에 남는다.
+- 액션은 태그가 아니라 커밋으로 고정한다. 버전을 올릴 때는 커밋과 주석의 버전을 함께 바꾼다.
+- 이전 빌드의 파일이 섞이지 않도록 캐시를 쓰지 않는다.
+
 ## Hmmsim Metro 처리 흐름
 
 1. Joystick: Windows HID 인터페이스를 열거하여 VID_0925&PID_8888의 8바이트 보고서를 직접 읽는다. 프로그램은 500ms 읽기 타임아웃과 오류 후 핸들 재개방을 지원한다. IInput 인터페이스를 통해 교체할 수 있다.
