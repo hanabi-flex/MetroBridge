@@ -9,6 +9,10 @@ namespace SerialPrototype;
 internal static class Program
 {
     public const string Serial = "MBPROTO0001";
+    // A program reads as soon as it opens the port, so this is only reached after sleep.
+    private static readonly TimeSpan StallLimit = TimeSpan.FromSeconds(3);
+    private const string Stalled = "the port is open but is not read, as after sleep: choose another port in the game and then this one again";
+    private const string OutOfRange = "the game lists only COM2 to COM11; give the port a free number from that range in Device Manager (port settings, advanced; needs administrator rights)";
     private static readonly BlockingCollection<string> lines = [];
 
     private static int Main(string[] arguments)
@@ -95,10 +99,12 @@ internal static class Program
         using var stop = new ManualResetEventSlim();
         Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Set(); };
         port.Connect();
-        Log($"{port.WaitForName(TimeSpan.FromSeconds(30)) ?? "no COM port"} is ready");
+        string name = port.WaitForName(TimeSpan.FromSeconds(30));
+        Log($"{name ?? "no COM port"} is ready");
+        if (name != null && !GameLists(name)) Log($"{name}: {OutOfRange}");
         var started = Stopwatch.StartNew();
         var report = Stopwatch.StartNew();
-        bool paused = false;
+        bool paused = false, stalled = false;
         var last = DateTime.UtcNow;
         for (int number = 0; !stop.Wait(interval) && (seconds == 0 || started.Elapsed.TotalSeconds < seconds);)
         {
@@ -110,6 +116,9 @@ internal static class Program
             }
             if (DateTime.UtcNow - last > TimeSpan.FromSeconds(2)) Log($"this process stood still for {(DateTime.UtcNow - last).TotalSeconds:0} s, as in sleep");
             last = DateTime.UtcNow;
+            bool stalls = port.Device.WithoutRead > StallLimit;
+            if (stalls != stalled) Log(stalls ? Stalled : "the port is read again or closed");
+            stalled = stalls;
             if (!paused) port.Device.Offer(slow ? Frames.Slow(started.Elapsed) : Frames.Numbered(number++));
             if (report.Elapsed.TotalSeconds < 5) continue;
             report.Restart();
@@ -136,6 +145,8 @@ internal static class Program
         }
         finally { Log(check.ToString()); }
     }
+
+    public static bool GameLists(string name) => name.StartsWith("COM") && int.TryParse(name.AsSpan(3), out int number) && number is >= 2 and <= 11;
 
     public static SerialPort OpenPort(string name)
     {

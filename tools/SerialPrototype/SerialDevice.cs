@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Diagnostics;
 
 namespace SerialPrototype;
 
@@ -22,8 +23,15 @@ internal sealed class SerialDevice(string serial, Action<string> log)
     private byte[] waiting;
     private (uint Sequence, byte[] Data)? lastRead;
     private uint? lastNotification;
+    // Set while the port asks for notifications but has not read since it was opened.
+    private long? openedWithoutRead;
 
     public bool PortOpen { get; private set; }
+    /// <summary>
+    /// How long the port has been open without a single read. Normally the first read comes at once. After sleep usbser.sys asks for
+    /// notifications again but not for data, and the program has to open the port again.
+    /// </summary>
+    public TimeSpan WithoutRead { get { lock (sync) return openedWithoutRead is { } since ? Stopwatch.GetElapsedTime(since) : TimeSpan.Zero; } }
     public string LineCoding { get; private set; } = "";
     public int Sent { get; private set; }
     public int Resent { get; private set; }
@@ -43,6 +51,7 @@ internal sealed class SerialDevice(string serial, Action<string> log)
         first = waiting = null;
         lastRead = null;
         lastNotification = null;
+        openedWithoutRead = null;
         configuration = 0;
     }
 
@@ -75,6 +84,7 @@ internal sealed class SerialDevice(string serial, Action<string> log)
                     break;
                 case CdcDescriptors.DataIn when request.In:
                     Open();
+                    openedWithoutRead = null;
                     reads.Add((request.Sequence, request.Length));
                     CompleteReads();
                     break;
@@ -113,6 +123,7 @@ internal sealed class SerialDevice(string serial, Action<string> log)
                 PortOpen = linesReported = false;
                 first = waiting = null;
                 lastRead = null;
+                openedWithoutRead = null;
                 log("the port was closed");
             }
             var message = Header(4, sequence);
@@ -125,6 +136,7 @@ internal sealed class SerialDevice(string serial, Action<string> log)
     {
         if (PortOpen) return;
         PortOpen = true;
+        openedWithoutRead = Stopwatch.GetTimestamp();
         log($"the port was opened ({LineCoding})");
     }
 

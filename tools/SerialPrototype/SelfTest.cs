@@ -13,6 +13,7 @@ internal static class SelfTest
     {
         Descriptors();
         Format();
+        Check("the ports that the game lists", new[] { "COM1", "COM2", "COM11", "COM12", "LPT3" }.Select(Program.GameLists).SequenceEqual([false, true, true, false, false]));
         var device = new SerialDevice("TEST0001", _ => { });
         using var server = new UsbipServer(device, 0, _ => { });
         server.Start();
@@ -95,8 +96,16 @@ internal static class SelfTest
         client.Receive();
         read = client.Submit(CdcDescriptors.DataIn, true, 4096);
         Check("closing early is noticed", client.Unlink(read).Status == -104 && !device.PortOpen);
+        // After sleep only the notifications come back.
+        notify = client.Submit(CdcDescriptors.Notify, true, 16);
+        client.Receive();
+        notify = client.Submit(CdcDescriptors.Notify, true, 16);
+        WaitFor(() => device.WithoutRead > TimeSpan.Zero);
+        Check("an open port without reads is noticed", device.PortOpen && device.WithoutRead > TimeSpan.Zero);
+        Check("closing it ends that", client.Unlink(notify).Status == -104 && !device.PortOpen && device.WithoutRead == TimeSpan.Zero);
         client.Submit(CdcDescriptors.DataIn, true, 4096);
         WaitFor(() => device.PortOpen);
+        Check("a read counts as reading", device.PortOpen && device.WithoutRead == TimeSpan.Zero);
     }
 
     private static void WaitFor(Func<bool> condition) { for (int i = 0; i < 200 && !condition(); i++) Thread.Sleep(10); }
